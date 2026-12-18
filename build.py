@@ -1,21 +1,22 @@
 #!/usr/bin/env python3
-"""Turn GPS tracks (GPX or CSV) into one interactive page: site/index.html.
+"""Turn GPS tracks (GPX, CSV or u-blox UBX) into one interactive page: site/index.html.
 
-  python build.py                       uses every .gpx and .csv in data/
-  python build.py a.gpx b.csv           uses these files, in this order
+  python build.py                       uses every .gpx, .csv and .ubx in data/
+  python build.py a.gpx b.ubx           uses these files, in this order
   python build.py --trim 300            cuts 300 m off both ends of each track
 
 Each file is one trip. CSV needs columns for latitude, longitude, time and height.
+A .ubx file is a u-blox receiver log: its NAV-PVT messages are used at the full recorded rate,
+with the receiver's own speed and accuracy values.
 Needs Python 3.11+ and no extra packages.
 """
-import argparse, csv, json, math, re, sys
+import argparse, csv, itertools, json, math, re, struct, sys
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
-SUFFIXES = (".gpx", ".csv")
 COLUMNS = {
     "lat": ("lat", "latitude"),
     "lon": ("lon", "lng", "long", "longitude"),
@@ -77,6 +78,95 @@ def read_csv(path):
         return [points]
 
 
+# u-blox UBX-NAV-PVT: class 0x01, id 0x07, a 92-byte payload on u-blox 8 / M8 and later.
+# Little-endian fields from offset 0 to 79: iTOW, year, month, day, hour, min, sec, valid, tAcc,
+# nano, fixType, flags, flags2, numSV, lon, lat, height, hMSL, hAcc, vAcc, velN, velE, velD,
+# gSpeed, headMot, sAcc, headAcc, pDOP, flags3.
+NAV_PVT = struct.Struct("<IHBBBBBBIiBBBBiiiiIIiiiiiIIHH")
+NAV_PVT_HEAD = b"\xb5\x62\x01\x07"           # sync characters, class, id
+NAV_PVT_LEN = 92
+# The receiver's own values for each point, in this order. The page gets them as columns.
+UBX_FIELDS = ("carr", "hAcc", "vAcc", "sAcc", "corrAge", "pDOP", "course", "courseAcc")
+
+
+def ubx_checksum(body):
+    """8-bit Fletcher checksum over class, id, length and payload, as 2 bytes."""
+    return bytes((sum(body) & 0xFF, sum(itertools.accumulate(body)) & 0xFF))
+
+
+def nav_pvt_messages(data):
+    """(payload length, payload) of every NAV-PVT message whose checksum is right. Anything else
+    in the file is skipped: other UBX messages, NMEA text, broken bytes, a cut-off last message.
+    After a bad checksum the search goes on from the next byte, not from the end of the frame."""
+    i = data.find(NAV_PVT_HEAD)
+    while i >= 0:
+        n = int.from_bytes(data[i + 4:i + 6], "little")
+        body, check = data[i + 2:i + 6 + n], data[i + 6 + n:i + 8 + n]
+        if len(check) == 2 and ubx_checksum(body) == check:
+            yield n, body[4:]
+            i = data.find(NAV_PVT_HEAD, i + 8 + n)
+        else:
+            i = data.find(NAV_PVT_HEAD, i + 1)
+
+
+def read_ubx(path):
+    """u-blox log -> segments of points (lat, lon, time, height, km/h, receiver values).
+
+    Every NAV-PVT epoch with a 3D fix and a valid date and time is kept, at the recorded rate.
+    The speed is the receiver's 3D speed from velN, velE and velD. A time gap starts a new
+    segment, as a new <trkseg> does in GPX."""
+    found = short = 0
+    points = []
+    for n, payload in nav_pvt_messages(Path(path).read_bytes()):
+        if n < NAV_PVT_LEN:
+            short += 1
+            continue
+        found += 1
+        (_, year, month, day, hour, minute, sec, valid, _, nano, fix, flags, _, _, lon, lat, _, hmsl,
+         hacc, vacc, vn, ve, vd, _, head, sacc, head_acc, pdop, flags3) = NAV_PVT.unpack_from(payload)
+        # 3D fix (or 3D + dead reckoning), gnssFixOK, date and time valid, position not flagged invalid
+        if fix not in (3, 4) or not flags & 1 or valid & 3 != 3 or flags3 & 1:
+            continue
+        try:   # sec is 60 during a leap second; nano can be negative
+            t = datetime(year, month, day, hour, minute, min(sec, 59), tzinfo=timezone.utc).timestamp()
+        except ValueError:
+            continue
+        t += sec - min(sec, 59) + nano / 1e9
+        receiver = ((flags >> 6) & 3,                 # carrSoln: 0 no RTK, 1 float, 2 fixed
+                    round(hacc / 1000, 3),            # m
+                    round(vacc / 1000, 3),            # m
+                    round(sacc * 0.0036, 3),          # mm/s -> km/h, like the speed
+                    (flags3 >> 1) & 15,               # lastCorrectionAge code, as recorded
+                    round(pdop / 100, 2),
+                    round(head / 1e5 % 360, 2),       # course (headMot), degrees
+                    round(head_acc / 1e5, 2))         # degrees
+        points.append((lat / 1e7, lon / 1e7, t, hmsl / 1000,
+                       math.sqrt(vn * vn + ve * ve + vd * vd) * 0.0036, receiver))
+    if not points:
+        if found:
+            raise TrackError(f"none of its {found} NAV-PVT messages has a 3D fix with a valid "
+                             "date and time")
+        if short:
+            raise TrackError(f"its NAV-PVT messages are shorter than {NAV_PVT_LEN} bytes: only "
+                             "u-blox 8 / M8 and later receivers are supported")
+        raise TrackError("no UBX NAV-PVT messages found. The receiver must log NAV-PVT (class 0x01, "
+                         "id 0x07)")
+    points.sort(key=lambda p: p[2])
+    # A gap: more than 1 s without a point, or 2.5 recording intervals if that is longer (slow rates)
+    steps = sorted(b[2] - a[2] for a, b in zip(points, points[1:]) if b[2] > a[2])
+    gap = max(1.0, 2.5 * steps[len(steps) // 2]) if steps else 1.0
+    segments = [[points[0]]]
+    for a, b in zip(points, points[1:]):
+        if b[2] - a[2] > gap + 1e-6:
+            segments.append([])
+        segments[-1].append(b)
+    return segments
+
+
+READERS = {".gpx": read_gpx, ".csv": read_csv, ".ubx": read_ubx}
+SUFFIXES = tuple(READERS)
+
+
 def metres(a, b):
     """Great-circle distance between two points."""
     p1, p2 = math.radians(a[0]), math.radians(b[0])
@@ -86,7 +176,11 @@ def metres(a, b):
 
 
 def analyse(segments, window, trim):
-    """Rows of [lat, lon, seconds, metres, km/h, height, segment number]."""
+    """Rows of [lat, lon, seconds, metres, km/h, height, segment number].
+
+    Points from a receiver log (UBX) bring their own speed, which is kept as it is, and their
+    receiver values, which become an 8th item of the row. Their rows keep finer rounding:
+    positions to 1e-7 degrees (about 1 cm), time to the millisecond."""
     rows, dist = [], 0.0
     for n, seg in enumerate(segments):
         clean = []
@@ -101,6 +195,9 @@ def analyse(segments, window, trim):
         dist = along[-1]
         lo = hi = 0
         for i, p in enumerate(clean):
+            if len(p) > 4:                           # measured by the receiver: no smoothing
+                rows.append([p[0], p[1], p[2], along[i], p[4], p[3], n, p[5]])
+                continue
             # Speed = distance / time over a window, because raw GPS jitters.
             while clean[lo][2] < p[2] - window / 2:
                 lo += 1
@@ -115,8 +212,9 @@ def analyse(segments, window, trim):
         raise TrackError("fewer than 2 usable points. Each point needs a position and a time"
                          + (", and --trim may have cut away the whole track" if trim else ""))
     t0, d0 = rows[0][2], rows[0][3]
-    return [[round(r[0], 6), round(r[1], 6), round(r[2] - t0, 1), round(r[3] - d0, 1),
-             round(r[4], 2), None if r[5] is None else round(r[5], 1), r[6]] for r in rows]
+    deg, sec, dist_m, height_m = (7, 3, 2, 3) if len(rows[0]) > 7 else (6, 1, 1, 1)   # decimals
+    return [[round(r[0], deg), round(r[1], deg), round(r[2] - t0, sec), round(r[3] - d0, dist_m),
+             round(r[4], 2), None if r[5] is None else round(r[5], height_m), *r[6:]] for r in rows]
 
 
 def thin(rows, max_points):
@@ -126,24 +224,30 @@ def thin(rows, max_points):
 
 
 def load_track(path, smooth, trim, max_points):
-    """One file -> {"name": ..., "points": [...]}. Raises TrackError naming the file."""
-    read = read_gpx if path.suffix.lower() == ".gpx" else read_csv
+    """One file -> {"name": ..., "points": [...]}. Raises TrackError naming the file.
+
+    A receiver log (UBX) keeps every point and adds "ubx": {field: [one value per point]}."""
+    read = READERS.get(path.suffix.lower(), read_csv)
     try:
         rows = analyse(read(path), smooth, trim)
-    except (OSError, ValueError, TypeError, KeyError, csv.Error, ET.ParseError, TrackError) as e:
+    except (OSError, ValueError, TypeError, KeyError, struct.error, csv.Error, ET.ParseError,
+            TrackError) as e:
         raise TrackError(f"Could not read {path.name}: {e}") from e
-    return {"name": path.stem, "points": thin(rows, max_points)}
+    if len(rows[0]) == 7:
+        return {"name": path.stem, "points": thin(rows, max_points)}
+    return {"name": path.stem, "points": [r[:7] for r in rows],
+            "ubx": {k: [r[7][j] for r in rows] for j, k in enumerate(UBX_FIELDS)}}
 
 
 def find_tracks(paths):
-    """The files given, or else every .gpx and .csv in data/, sorted by filename."""
+    """The files given, or else every .gpx, .csv and .ubx in data/, sorted by filename."""
     if paths:
         return list(paths)
     folder = DATA
     files = sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SUFFIXES),
                    key=lambda p: p.name) if folder.is_dir() else []
     if not files:
-        raise TrackError(f"No .gpx or .csv files found in {folder}. "
+        raise TrackError(f"No .gpx, .csv or .ubx files found in {folder}. "
                          "Put your tracks there or name them on the command line.")
     return files
 
@@ -166,8 +270,10 @@ def main(argv=None):
     ap.add_argument("tracks", nargs="*", type=Path, help="track files (default: all in data/)")
     ap.add_argument("--title", default="GPS tracks")
     ap.add_argument("--trim", type=float, default=0, help="metres to cut from each end of each track")
-    ap.add_argument("--smooth", type=float, default=20, help="speed window in seconds")
-    ap.add_argument("--max-points", type=int, default=4000, help="most points kept per track")
+    ap.add_argument("--smooth", type=float, default=20,
+                    help="speed window in seconds (GPX and CSV; UBX has the receiver's own speed)")
+    ap.add_argument("--max-points", type=int, default=4000,
+                    help="most points kept per GPX or CSV track (UBX keeps every point)")
     ap.add_argument("--out", type=Path, default=HERE / "site" / "index.html", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
 

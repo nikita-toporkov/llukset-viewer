@@ -65,9 +65,9 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 .filter legend{float:left;grid-column:1/-1;padding:0;font-size:.9rem;color:var(--ink2)}
 .filter input{width:100%;margin:0;height:28px;accent-color:var(--ink)}
 .filter output{font-variant-numeric:tabular-nums;font-size:.9rem;min-width:5.5em;text-align:right}
-.filter button,.spot button{border:1px solid var(--axis);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:.9rem;padding:6px 12px;cursor:pointer}
+.filter button,.spot button,.carr button{border:1px solid var(--axis);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:.9rem;padding:6px 12px;cursor:pointer}
 .filter button{grid-column:1/-1;justify-self:start}
-.spot button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+.spot button[aria-pressed=true],.carr button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
 .spot button:disabled,.mode button:disabled{opacity:.4;cursor:default}
 .spot{border:0;border-top:1px solid var(--grid);margin:0;padding:8px 0 10px}
 .spot legend{float:left;width:100%;padding:0;font-size:.9rem;color:var(--ink2);margin-bottom:6px}
@@ -80,6 +80,18 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 .leaflet-spot-pane path.spotmark{stroke:#191919}
 .leaflet-spot-pane path.spotring{stroke:#191919;fill:#191919}
 #fnone{grid-column:1/-1;margin:0;font-size:.85rem}
+/* Receiver data (UBX logs): tick boxes, one smaller chart per value, the solution filter */
+.xsel{border:0;margin:10px 0 0;padding:4px 12px 6px;background:var(--surface);border-radius:8px;min-width:0}
+.xsel legend{float:left;width:100%;padding:6px 0 0;font-size:.9rem;color:var(--ink2)}
+.xsel .row{clear:both;display:flex;flex-wrap:wrap;gap:0 16px}
+.xsel label{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:.9rem;cursor:pointer}
+.xsel input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--ink)}
+figure.sub svg{height:clamp(80px,11vh,130px)}
+.key{margin:2px 12px 2px;font-size:.8rem;color:var(--ink2)}
+.carr{border:0;border-top:1px solid var(--grid);margin:0;padding:8px 0 10px}
+.carr legend{float:left;width:100%;padding:0;font-size:.9rem;color:var(--ink2);margin-bottom:6px}
+.carr .row{clear:both;display:flex;flex-wrap:wrap;gap:6px 8px}
+.leaflet-marker-pane .arrow svg{display:block;overflow:visible}
 .bar{position:sticky;bottom:0;background:var(--page);padding:8px 0 max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;margin-top:10px;z-index:1}
 #play{width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:var(--surface);font-size:15px;cursor:pointer;grid-row:span 2}
 #play:disabled,#slider:disabled{opacity:.4;cursor:default}
@@ -95,7 +107,9 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 <figure><figcaption><span id="ls">Speed</span><b id="vs"></b></figcaption><div class="plot"><svg id="cs" role="img" aria-label="Speed along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
 <figure id="fh"><figcaption><span>Height</span><b id="vh"></b></figcaption><div class="plot"><svg id="ch" role="img" aria-label="Height along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
 <figure id="fg" hidden><figcaption><span>Seconds lost to reference <small>(below 0 = gained)</small></span><b id="vg"></b></figcaption><div class="plot"><svg id="cg" role="img" aria-label="Seconds lost or gained against the reference pass"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
-<details id="panel" open><summary>Tracks, spot and speed filter</summary>
+<fieldset id="xsel" class="xsel" hidden><legend>Receiver data (UBX)</legend><div class="row" id="xboxes"></div></fieldset>
+<div id="xfigs"></div>
+<details id="panel" open><summary>Tracks, spot and filters</summary>
 <ul id="tracks" class="list"></ul>
 <ul id="passes" class="list" hidden></ul>
 <fieldset class="spot"><legend>Compare passes at a spot</legend>
@@ -106,23 +120,39 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 <fieldset class="filter"><legend>Speed filter</legend>
 <label for="fmin">Min</label><input id="fmin" type="range" min="0" value="0"><output id="omin" for="fmin"></output>
 <label for="fmax">Max</label><input id="fmax" type="range" min="0"><output id="omax" for="fmax"></output>
-<p id="fnone" role="status" hidden>No points are in this speed range. The routes stay grey.</p>
+<p id="fnone" role="status" hidden>No points pass the filters. The routes stay grey.</p>
 <button id="freset" type="button">Reset</button>
+</fieldset>
+<fieldset class="carr" id="fcarr" hidden><legend>RTK solution (UBX logs): show in colour</legend>
+<div class="row"><button type="button" data-c="0" aria-pressed="true">All</button><button type="button" data-c="1" aria-pressed="false">Float + fixed</button><button type="button" data-c="2" aria-pressed="false">Fixed only</button></div>
 </fieldset>
 </details>
 <div class="bar"><button id="play" aria-label="Play">▶</button><input id="slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Time or distance from the start"><div id="where"><span id="wt"></span><span id="wd"></span></div></div>
 </main>
 <script>
-// Each track: {name, points}. Each point: [lat, lon, seconds, metres, km/h, height, segment]
+// Each track: {name, points, ubx?}. Each point: [lat, lon, seconds, metres, km/h, height, segment]
 // A pass (Spot mode) is one ride going through the chosen spot. Its rows use the same first 7
 // fields (seconds counted from the spot, speed raw), plus [7] metres from the spot and
 // [8] seconds lost to the reference pass.
+// A UBX track (u-blox receiver log) has every recorded point, the receiver's own 3D speed at [4],
+// and its receiver values as columns in "ubx". Here they are added to its rows from [9] on, in
+// the order of XF, so that passes, charts and the slider handle them like the other fields.
 const TIME = 2, DIST = 3, SPOT = 7, GAP = 8;
+const XF = ['carr', 'hAcc', 'vAcc', 'sAcc', 'corrAge', 'pDOP', 'course', 'courseAcc'];
+const CARR = 9, CORR = 13, COURSE = 15;           // [9] solution: 0 no RTK, 1 float, 2 fixed
 const T = __DATA__.map((t, i) => {
-  const P = t.points, n = P.length;
+  const P = t.points, n = P.length, X = t.ubx;
+  if (X) P.forEach((r, j) => r.push(null, null, ...XF.map(k => X[k][j])));
   return {name: t.name, P, last: n - 1, i, cls: 'c' + (i % 5 + 1), color: `var(--c${i % 5 + 1})`, dash: i >= 5,
-    on: i < 5, ok: new Uint8Array(n).fill(1)};   // ok[i] = point i is inside the speed filter
+    on: i < 5, ok: new Uint8Array(n).fill(1), rx: !!X, join: joins(P)};   // ok[i] = point i passes the filters
 });
+// join[i] = 1 if points i and i + 1 are in the same recording segment, so a line joins them
+function joins(P) {
+  const join = new Uint8Array(Math.max(0, P.length - 1));
+  for (let i = 0; i + 1 < P.length; i++) join[i] = P[i][6] === P[i + 1][6];
+  return join;
+}
+const anyRx = T.some(t => t.rx);
 const $ = id => document.getElementById(id);
 let mode = TIME, cur = 0, playing = false, passes = [];
 const spot = {at: null, dir: null, before: 100, after: 200, radius: 20, jump: 60, ref: null};
@@ -138,16 +168,15 @@ const signed = (v, unit, d = 0) => { const a = Math.abs(v).toFixed(d); return (+
 const secs = s => s < 120 ? s.toFixed(1) + ' s' : `${Math.floor(s / 60)}:${pad2(Math.round(s % 60))}`;
 const fmt = v => mode === TIME ? clock(v) : mode === DIST ? km(v) : Math.round(v) === 0 ? 'at the spot' : signed(v, ' m') + ' from the spot';
 const DASH = '7 5';
-// A stretch from point i to i + 1: same recording segment, and both points pass the filter.
-const joined = (t, i) => t.P[i][6] === t.P[i + 1][6];
-const lit = (t, i) => t.ok[i] && t.ok[i + 1] && joined(t, i);
+const SOLN = ['no RTK', 'RTK float', 'RTK fixed'];
+let rxOn = false, arrowsOn = true;     // a UBX track is shown; course arrows instead of dots
 if (T.length < 2) document.body.classList.add('single');
 
 // ---- Raw speed. Speed = distance from the previous point / time since it, without smoothing.
 // A point that would mean a speed above the jump limit is a GPS jump: it is skipped and adds no
 // distance. If more than 3 points in a row look like jumps, the position really moved: a new piece
 // starts there, like a recording gap.
-const rad = Math.PI / 180;
+const rad = Math.PI / 180, M_DEG = 111195;        // metres per degree of latitude
 function metres(a, b) {
   const h = Math.sin((b[0] - a[0]) * rad / 2) ** 2 + Math.cos(a[0] * rad) * Math.cos(b[0] * rad) * Math.sin((b[1] - a[1]) * rad / 2) ** 2;
   return 12742000 * Math.asin(Math.sqrt(Math.min(1, h)));
@@ -155,6 +184,10 @@ function metres(a, b) {
 function cleanTrack(t) {
   const P = t.P, n = P.length;
   t.raw = new Float64Array(n).fill(NaN); t.cd = new Float64Array(n); t.good = new Uint8Array(n); t.piece = new Int32Array(n);
+  if (t.rx) {                // receiver log: its own measured speed, and no point is skipped
+    for (let i = 0; i < n; i++) { t.raw[i] = P[i][4]; t.cd[i] = P[i][3]; t.good[i] = 1; t.piece[i] = P[i][6]; }
+    return;
+  }
   let last = -1, dist = 0, bad = 0, piece = 0;
   for (let i = 0; i < n; i++) {
     const p = P[i];
@@ -175,16 +208,48 @@ T.forEach(cleanTrack);
 
 // ---- Map
 let map, place = () => {}, spotLayer = null, picking = false;
+// The map lines leave out points within 5 cm of the line through the points kept around them
+// (Douglas-Peucker): less than a pixel even at the closest zoom, and far fewer points for Leaflet
+// to place on each filter change. Ends of recording segments and of filtered runs stay exact.
+const MAP_CM = .05;
+function mapKeep(t) {
+  const P = t.P, n = P.length, keep = new Uint8Array(n), X = new Float64Array(n), Y = new Float64Array(n);
+  const kx = M_DEG * Math.cos(P[0][0] * rad), tol = MAP_CM * MAP_CM, stack = [];
+  for (let i = 0; i < n; i++) { X[i] = P[i][1] * kx; Y[i] = P[i][0] * M_DEG; }
+  for (let a = 0, i = 1; i <= n; i++) if (i === n || !t.join[i - 1]) { stack.push(a, i - 1); keep[a] = keep[i - 1] = 1; a = i; }
+  while (stack.length) {
+    const j = stack.pop(), i = stack.pop(), ax = X[i], ay = Y[i], dx = X[j] - ax, dy = Y[j] - ay, l2 = dx * dx + dy * dy;
+    let far = -1, worst = tol;
+    for (let m = i + 1; m < j; m++) {             // distance from point m to the stretch i -> j
+      let px = X[m] - ax, py = Y[m] - ay;
+      if (l2 > 0) { const u = Math.max(0, Math.min(1, (px * dx + py * dy) / l2)); px -= u * dx; py -= u * dy; }
+      const d2 = px * px + py * py;
+      if (d2 > worst) { worst = d2; far = m; }
+    }
+    if (far > 0) { keep[far] = 1; stack.push(i, far, far, j); }
+  }
+  return keep;
+}
 function makeLayers(t) {
   if (!map) return;
   t.ll = t.P.map(r => L.latLng(r[0], r[1]));   // made once; filter redraws reuse them
+  t.keep = mapKeep(t);
   const segs = [], dashArray = t.dash ? DASH : null, opacity = t.dim ? .5 : 1;
-  t.ll.forEach((p, i) => { if (!i || !joined(t, i - 1)) segs.push([]); segs.at(-1).push(p); });
+  t.ll.forEach((p, i) => { if (!i || !t.join[i - 1]) segs.push([]); if (t.keep[i]) segs.at(-1).push(p); });
   t.casing = L.polyline(segs, {color: '#fff', weight: 8, opacity: .85, interactive: false});
   t.faded = L.polyline(segs, {color: '#8f8f8f', className: 'fade', weight: 4, dashArray, interactive: false});
   t.lit = L.polyline([], {color: '#888', className: t.cls, weight: 4, dashArray, opacity, interactive: false});
   t.dot = L.circleMarker([t.P[0][0], t.P[0][1]], {radius: 8, className: 'dot ' + t.cls, weight: 3, fillOpacity: 1, opacity, interactive: false});
-  t.layer = L.layerGroup([t.casing, t.faded, t.lit, t.dot]);
+  // UBX tracks can show an arrow along the receiver's course instead of the dot; north is up
+  if (t.rx) t.arrow = L.marker([t.P[0][0], t.P[0][1]], {interactive: false, keyboard: false, opacity, icon: L.divIcon({className: 'arrow', iconSize: [28, 28],
+    html: `<svg viewBox="-14 -14 28 28" width="28" height="28" aria-hidden="true"><path d="M0-11 8 9 0 4.5-8 9Z" fill="${t.color}" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`})});
+  t.layer = L.layerGroup([t.casing, t.faded, t.lit, t.rx && arrowsOn ? t.arrow : t.dot]);
+}
+function turn(t, deg) { const e = t.arrow.getElement(); if (e) e.firstChild.style.transform = `rotate(${deg}deg)`; }
+function setArrows(on) {
+  arrowsOn = on;
+  for (const t of [...T, ...passes]) if (t.arrow) { t.layer.removeLayer(on ? t.dot : t.arrow); t.layer.addLayer(on ? t.arrow : t.dot); }
+  go(cur);
 }
 if (window.L) {
   map = L.map('map');
@@ -236,44 +301,117 @@ for (const t of T) listRow(t, $('tracks'), ticked);
 
 // ---- Charts: the lines are drawn in draw() and refilter(); go() only moves cursor, dots and numbers
 const PAD = {l: 44, r: 14, t: 12, b: 22};
+// Receiver values of UBX tracks, one smaller chart each below the others. Each can be unticked.
+// min = smallest y-axis span, so a steady value doesn't fill the chart with noise.
+const XCHARTS = [
+  {k: 10, name: 'Horizontal accuracy', unit: ' m', d: 3, min: .01},
+  {k: 11, name: 'Vertical accuracy', unit: ' m', d: 3, min: .01},
+  {k: 12, name: 'Speed accuracy', unit: ' km/h', d: 2, min: .1},
+  {k: CORR, name: 'Last correction age (code)', unit: '', d: 0, min: 1, int: true,
+    key: 'Codes: 0 none · 1 under 1 s · 2 1–2 s · 3 2–5 s · 4 5–10 s · 5 10–15 s · 6 15–20 s · 7 20–30 s · 8 30–45 s · 9 45–60 s · 10 60–90 s · 11 90–120 s · 12 and above: 120 s or more'},
+  {k: 14, name: 'pDOP', unit: '', d: 2, min: .1, zero: false},
+  {k: COURSE, name: 'Course', unit: '°', d: 1, wrap: true},
+  {k: 16, name: 'Course accuracy', unit: '°', d: 1, min: 1}];
+if (anyRx) {
+  for (const c of XCHARTS) {
+    const fig = document.createElement('figure');
+    fig.className = 'sub'; fig.hidden = true;
+    fig.innerHTML = '<figcaption><span></span><b></b></figcaption><div class="plot"><svg role="img"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div>';
+    fig.querySelector('span').textContent = c.name;
+    fig.querySelector('svg').setAttribute('aria-label', c.name + ' along the tracks');
+    if (c.key) { const p = document.createElement('p'); p.className = 'key'; p.textContent = c.key; fig.append(p); }
+    $('xfigs').append(fig);
+    Object.assign(c, {svg: fig.querySelector('svg'), b: fig.querySelector('b'), rx: true, zero: c.zero !== false,
+      val: v => v.toFixed(c.d) + c.unit, box: tickBox(c.name.replace(' (code)', ''), () => refresh(cur))});
+  }
+  tickBox('Course arrow on the map', e => setArrows(e.target.checked));
+  $('fcarr').hidden = false;
+}
+function tickBox(text, onChange) {
+  const lab = document.createElement('label'), box = document.createElement('input');
+  box.type = 'checkbox'; box.checked = true; box.addEventListener('change', onChange);
+  lab.append(box, text); $('xboxes').append(lab);
+  return box;
+}
 const charts = [
   {svg: $('cs'), k: 4, zero: true, b: $('vs'), val: v => v.toFixed(1) + ' km/h'},
-  {svg: $('ch'), k: 5, zero: false, b: $('vh'), val: v => Math.round(v) + ' m'},
-  {svg: $('cg'), k: GAP, zero: false, b: $('vg'), val: v => signed(v, ' s', 1), spotOnly: true}]
-  .filter(c => c.spotOnly || T.some(t => t.P.some(r => r[c.k] !== null)));
+  {svg: $('ch'), k: 5, zero: false, b: $('vh'), val: (v, t) => t.rx ? v.toFixed(2) + ' m' : Math.round(v) + ' m'},
+  {svg: $('cg'), k: GAP, zero: false, b: $('vg'), val: v => signed(v, ' s', 1), spotOnly: true},
+  ...(anyRx ? XCHARTS : [])]
+  .filter(c => c.spotOnly || c.rx || T.some(t => t.P.some(r => r[c.k] != null)));
 if (!charts.some(c => c.k === 5)) $('fh').hidden = true;
 for (const c of charts) c.fig = c.svg.closest('figure');
 function nice(span, n) { const raw = span / n, p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].find(m => m * p >= raw) * p; }
 // y-axes cover every track, so ticking never rescales them. In Spot mode they fit the passes shown,
 // so one odd pass (a stop, a GPS jump) can't flatten the others.
 function yRange(c, list) {
+  if (c.wrap) return {sy: 90, lo: 0, hi: 360};        // course: always the full circle
   let lo = Infinity, hi = -Infinity;
-  for (const t of list) for (const r of t.P) if (r[c.k] !== null) { lo = Math.min(lo, r[c.k]); hi = Math.max(hi, r[c.k]); }
+  for (const t of list) for (const r of t.P) { const v = r[c.k]; if (v != null) { if (v < lo) lo = v; if (v > hi) hi = v; } }
   if (lo === Infinity) { lo = 0; hi = 1; }
   if (c.zero) lo = 0;
   if (c.k === GAP) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); if (hi - lo < 1) { lo = Math.min(lo, -.5); hi = Math.max(hi, .5); } }
-  if (hi - lo < 1) hi = lo + 1;
-  const sy = nice(hi - lo, 3);
+  const min = c.min || 1;
+  if (hi - lo < min) hi = lo + min;
+  const sy = c.int ? Math.max(1, nice(hi - lo, 3)) : nice(hi - lo, 3);
   return {sy, lo: Math.floor(lo / sy) * sy, hi: Math.ceil(hi / sy) * sy};
 }
 for (const c of charts) c.track = yRange(c, T);
 const SVG = 'http://www.w3.org/2000/svg';
 function el(name, attrs) { const e = document.createElementNS(SVG, name); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
-// Path through the points of one track; keep(t, i) says whether the stretch i -> i + 1 is drawn.
-// The "x,y" text of every point is worked out once per draw(), so filter redraws only join strings.
-function pathD(c, t, keep) {
-  const xy = c.xy.get(t);
-  let d = '', pen = false;
-  for (let i = 0; i < t.last; i++) {
-    if (xy[i] === null || xy[i + 1] === null || !keep(t, i)) { pen = false; continue; }
-    if (!pen) d += 'M' + xy[i];
-    d += 'L' + xy[i + 1]; pen = true;
+// Path through the points of one item, along the stretches i -> i + 1 where mask[i] is 1.
+// Points that fall in the same pixel column are cut down to the first, lowest, highest and last
+// of them. The line looks the same, but a track recorded 10 times a second stays a short path.
+// Positions, pixel columns and drawable stretches are worked out once per draw() (see placeY),
+// so a filter redraw is one quick pass over typed arrays. Positions are whole tenths of a pixel,
+// drawn in a group scaled by 0.1 (LINES), because whole numbers turn into text much faster.
+const LINES = {transform: 'scale(.1)', fill: 'none', 'stroke-width': 20, 'stroke-linejoin': 'round'}, DASH10 = '70 50';
+function pathD(c, t, mask) {
+  const {xs, col} = c.at.get(t), ys = c.ys.get(t), can = c.can.get(t), n = t.last;
+  let d = '', move = true, run = false, cx = -1, f = -1, lo = -1, hi = -1, l = -1;
+  const put = j => { d += (move ? 'M' : 'L') + xs[j] + ',' + ys[j]; move = false; };
+  const flush = () => {           // the column's points in their order along the track
+    const a = lo < hi ? lo : hi, b = lo < hi ? hi : lo;
+    put(f);
+    if (a > f) put(a);
+    if (b > a && b > f) put(b);
+    if (l > b && l > f) put(l);
+  };
+  for (let i = 0; i < n; i++) {
+    if (!(mask[i] && can[i])) { if (run) { flush(); run = false; } continue; }
+    let j = i + 1;
+    if (!run) { run = true; move = true; j = i; f = -1; }
+    for (; j <= i + 1; j++) {     // add point j: point i only when a run starts here
+      if (col[j] !== cx || f < 0) { if (f >= 0) flush(); cx = col[j]; f = lo = hi = l = j; continue; }
+      const y = ys[j];
+      if (y < ys[lo]) lo = j; else if (y > ys[hi]) hi = j;
+      l = j;
+    }
   }
+  if (run) flush();
   return d;
 }
-const active = c => !c.spotOnly || (mode === SPOT && passes.length > 0);
+// Per chart and item: y positions, and can[i] = 1 if the stretch i -> i + 1 has a value at both
+// ends and doesn't jump across the chart (a course going 359° -> 1°)
+function placeY(c, t) {
+  const n = t.P.length, ys = new Int32Array(n), has = new Uint8Array(n), can = new Uint8Array(Math.max(0, n - 1));
+  const cut = c.wrap ? c.half * 10 : Infinity;
+  for (let i = 0; i < n; i++) { const v = t.P[i][c.k]; if (v != null) { ys[i] = Math.round(c.y(v) * 10); has[i] = 1; } }
+  for (let i = 0; i + 1 < n; i++) can[i] = has[i] && has[i + 1] && Math.abs(ys[i + 1] - ys[i]) <= cut;
+  c.ys.set(t, ys); c.can.set(t, can);
+}
+// Per item: x positions and pixel columns. All charts share them while they have the same width.
+function placeX(t, x, w) {
+  const n = t.P.length, xs = new Int32Array(n), col = new Int32Array(n), k = devicePixelRatio || 1;
+  for (let i = 0; i < n; i++) { const v = x(t.P[i][mode]); xs[i] = Math.round(v * 10); col[i] = Math.floor(v * k); }
+  return {xs, col, w};
+}
+const active = c => c.spotOnly ? mode === SPOT && passes.length > 0 : !c.rx || (rxOn && c.box.checked);
+let xAt = new Map();                   // item -> its x positions and pixel columns, for this draw()
 function draw() {
   const s0 = start(), total = end(), on = shown();
+  rxOn = on.some(t => t.rx); xAt = new Map();
+  $('xsel').hidden = !rxOn;
   $('ls').textContent = mode === SPOT ? 'Speed (raw)' : 'Speed';
   for (const c of charts) {
     c.fig.hidden = !active(c);
@@ -281,10 +419,12 @@ function draw() {
     const w = c.svg.clientWidth, h = c.svg.clientHeight, {lo, hi, sy} = mode === SPOT ? c.spot : c.track;
     c.x = v => PAD.l + (v - s0) / (total - s0) * (w - PAD.l - PAD.r);
     c.y = v => h - PAD.b - (v - lo) / (hi - lo) * (h - PAD.t - PAD.b);
+    c.half = (h - PAD.t - PAD.b) / 2;
+    const dec = Math.max(0, Math.ceil(-Math.log10(sy) - 1e-9));       // decimals the y-step needs
     let g = '';
     for (let v = lo; v <= hi + sy / 2; v += sy) {
       const zeroGap = c.k === GAP && Math.abs(v) < sy / 2;
-      g += `<line x1="${PAD.l}" x2="${w - PAD.r}" y1="${c.y(v)}" y2="${c.y(v)}" stroke="var(${zeroGap ? '--ink2' : '--grid'})"/><text x="${PAD.l - 7}" y="${c.y(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
+      g += `<line x1="${PAD.l}" x2="${w - PAD.r}" y1="${c.y(v)}" y2="${c.y(v)}" stroke="var(${zeroGap ? '--ink2' : '--grid'})"/><text x="${PAD.l - 7}" y="${c.y(v) + 4}" text-anchor="end">${+v.toFixed(dec)}</text>`;
     }
     if (on.length) {
       const count = w < 500 ? 4 : 8;
@@ -303,13 +443,16 @@ function draw() {
       }
     }
     c.svg.innerHTML = g;
-    const fadeG = el('g', {fill: 'none', stroke: 'var(--fade)', 'stroke-width': 2, 'stroke-linejoin': 'round'});
-    const litG = el('g', {fill: 'none', 'stroke-width': 2, 'stroke-linejoin': 'round'});
-    c.lines = new Map(); c.xy = new Map();
-    for (const t of on) c.xy.set(t, t.P.map(r => r[c.k] === null ? null : c.x(r[mode]).toFixed(1) + ',' + c.y(r[c.k]).toFixed(1)));
+    const fadeG = el('g', {...LINES, stroke: 'var(--fade)'}), litG = el('g', LINES);
+    c.lines = new Map(); c.at = new Map(); c.ys = new Map(); c.can = new Map();
+    for (const t of on) {
+      let a = xAt.get(t);
+      if (!a || a.w !== w) xAt.set(t, a = placeX(t, c.x, w));
+      c.at.set(t, a); placeY(c, t);
+    }
     for (const t of [...on].reverse()) {       // first item on top
-      const dash = t.dash ? {'stroke-dasharray': DASH} : {}, dim = t.dim ? {'stroke-opacity': .5} : {};
-      fadeG.append(el('path', {d: pathD(c, t, joined), ...dash}));
+      const dash = t.dash ? {'stroke-dasharray': DASH10} : {}, dim = t.dim ? {'stroke-opacity': .5} : {};
+      fadeG.append(el('path', {d: pathD(c, t, t.join), ...dash}));
       const p = el('path', {stroke: t.color, ...dash, ...dim}); litG.append(p); c.lines.set(t, p);
     }
     c.cur = el('line', {y1: PAD.t, y2: h - PAD.b, stroke: 'var(--ink)'});
@@ -343,39 +486,57 @@ function readFilter(moved) {
   $('fmin').setAttribute('aria-valuetext', `${a} kilometres per hour`); $('fmax').setAttribute('aria-valuetext', `${b} kilometres per hour`);
   if (!pending) pending = requestAnimationFrame(() => { pending = 0; refilter(); });
 }
+// A point passes when its speed is in range and, in a UBX track, its RTK solution is good enough
+let carrMin = 0;                       // 0 all, 1 float + fixed, 2 fixed only
 function refilter() {
-  for (const t of [...T, ...passes]) for (let i = 0; i <= t.last; i++) { const s = t.P[i][4]; t.ok[i] = s >= fLo && s <= fHi; }
+  for (const t of [...T, ...passes]) {
+    if (!t.v) { t.v = Float64Array.from(t.P, r => r[4]); t.sol = Int8Array.from(t.P, r => r[CARR] ?? -1); }   // rows never change these
+    const v = t.v, sol = t.sol;
+    for (let i = 0; i <= t.last; i++) t.ok[i] = v[i] >= fLo && v[i] <= fHi && (sol[i] < 0 || sol[i] >= carrMin);
+  }
   paintFilter();
 }
+// A stretch from point i to i + 1 is in colour if both points pass and a line joins them
 function paintFilter() {
   let any = false;
   for (const t of items()) {
     let m = 0, s = 0;
-    const runs = [];
-    const onMap = t.ll && t.on;
-    for (let i = 0; i < t.last; i++) {
-      if (!lit(t, i)) continue;
+    const runs = [], n = t.last, onMap = t.ll && t.on;
+    if (!t.litMask || t.litMask.length !== n) t.litMask = new Uint8Array(Math.max(0, n));
+    const lit = t.litMask;
+    for (let i = 0; i < n; i++) {
+      if (!(lit[i] = t.join[i] && t.ok[i] && t.ok[i + 1])) continue;
       const a = t.P[i], b = t.P[i + 1];
       m += b[3] - a[3]; s += b[2] - a[2];
       if (!onMap) continue;
-      if (!i || !lit(t, i - 1)) runs.push([t.ll[i]]);
-      runs.at(-1).push(t.ll[i + 1]);
+      if (!i || !lit[i - 1]) runs.push([t.ll[i]]);
+      // a run's own ends are exact; in between, only the points the map line keeps
+      if (t.keep[i + 1] || !(t.join[i + 1] && t.ok[i + 1] && t.ok[i + 2])) runs.at(-1).push(t.ll[i + 1]);
     }
     if (t.on && runs.length) any = true;
     if (!t.pass) t.st.textContent = `${(m / 1000).toFixed(1)} km, ${Math.round(s / 60)} min in range`;
     if (onMap) t.lit.setLatLngs(runs);
-    for (const c of charts) { const p = c.lines && c.lines.get(t); if (p) p.setAttribute('d', pathD(c, t, lit)); }
+    for (const c of charts) { const p = !c.fig.hidden && c.lines && c.lines.get(t); if (p) p.setAttribute('d', pathD(c, t, lit)); }
   }
   $('fnone').hidden = any || !shown().length;
 }
 $('fmin').addEventListener('input', () => readFilter('fmin'));
 $('fmax').addEventListener('input', () => readFilter('fmax'));
 $('freset').onclick = () => { $('fmin').value = 0; $('fmax').value = topSpeed; readFilter(); };
+document.querySelectorAll('#fcarr button').forEach(b => b.onclick = () => {
+  carrMin = +b.dataset.c;
+  document.querySelectorAll('#fcarr button').forEach(o => o.setAttribute('aria-pressed', o === b));
+  refilter();
+});
 
 // ---- Spot: every pass through it in the chosen direction, lined up by distance from it
-const M_DEG = 111195;                 // metres per degree of latitude
 const toXY = (lat, lon, o) => [(lon - o.lng) * M_DEG * Math.cos(o.lat * rad), (lat - o.lat) * M_DEG];
-const lerpRow = (a, b, f) => a.map((x, i) => x === null || b[i] === null ? null : x + (b[i] - x) * f);
+// A row between two points. Codes (RTK solution, correction age) come from the nearer point, and
+// the course turns the short way round (350° -> 10° passes 0°, not 180°).
+const lerpRow = (a, b, f) => a.map((x, i) => x === null || b[i] === null ? null
+  : i === CARR || i === CORR ? (f < .5 ? x : b[i])
+  : i === COURSE ? (x + ((b[i] - x + 540) % 360 - 180) * f + 360) % 360
+  : x + (b[i] - x) * f);
 // Position of track t at clean distance d, inside one piece (its good point indexes idx)
 function posAt(t, idx, d) {
   for (let k = 0; k + 1 < idx.length; k++) {
@@ -421,7 +582,7 @@ function findPasses() {
   for (const t of T) {
     same.filter(f => f.t === t).sort((a, b) => a.tc - b.tc).forEach((f, n) => {
       const rows = [], lo = f.D - spot.before, hi = f.D + spot.after, idx = f.idx;
-      const row = i => [t.P[i][0], t.P[i][1], t.P[i][2] - f.tc, t.cd[i], t.raw[i], t.P[i][5], 0, t.cd[i] - f.D, null];
+      const row = i => [t.P[i][0], t.P[i][1], t.P[i][2] - f.tc, t.cd[i], t.raw[i], t.P[i][5], 0, t.cd[i] - f.D, null, ...t.P[i].slice(9)];
       for (let k = 0; k < idx.length; k++) {
         const i = idx[k], d = t.cd[i], next = k + 1 < idx.length ? t.cd[idx[k + 1]] : -Infinity;
         if (d < lo && next > lo) rows.push(lerpRow(row(i), row(idx[k + 1]), (lo - d) / (next - d)));
@@ -431,7 +592,8 @@ function findPasses() {
       if (rows.length < 2) return;
       const last = rows.length - 1, full = rows[0][SPOT] <= -spot.before + .01 && rows[last][SPOT] >= spot.after - .01;
       const p = {pass: true, track: t, name: `${t.name} · pass ${n + 1}`, P: rows, last, i: t.i, cls: t.cls, color: t.color, dash: t.dash,
-        tc: f.tc, full, through: rows[last][2] - rows[0][2], ok: new Uint8Array(rows.length).fill(1), on: false, dim: false};
+        tc: f.tc, full, through: rows[last][2] - rows[0][2], ok: new Uint8Array(rows.length).fill(1), on: false, dim: false,
+        rx: t.rx, join: joins(rows)};
       p.atSpot = atBy(p, SPOT, 0)[4];
       list.push(p);
     });
@@ -554,23 +716,27 @@ function go(v, moveSlider) {
     const done = cur >= lastV && cur > s0 && (mode !== SPOT || lastV < total - .01), early = mode === SPOT && cur < first - .01;
     t.r = r;
     if (t.dot) t.dot.setLatLng([r[0], r[1]]);
+    if (t.arrow) { t.arrow.setLatLng([r[0], r[1]]); turn(t, r[COURSE]); }
     for (const c of charts) {
       const d = c.dots && c.dots.get(t);
       if (!d || !active(c)) continue;
-      d.setAttribute('visibility', r[c.k] === null ? 'hidden' : 'visible');
-      if (r[c.k] !== null) { d.setAttribute('cx', c.x(Math.min(lastV, Math.max(first, cur)))); d.setAttribute('cy', c.y(r[c.k])); }
+      d.setAttribute('visibility', r[c.k] == null ? 'hidden' : 'visible');
+      if (r[c.k] != null) { d.setAttribute('cx', c.x(Math.min(lastV, Math.max(first, cur)))); d.setAttribute('cy', c.y(r[c.k])); }
     }
     const tail = done ? (t.pass ? ' · ended' : ' · finished') : early ? ' · not yet' : '';
+    const soln = t.rx ? ' · ' + SOLN[r[CARR]] : '';
     t.now.textContent = t.pass
-      ? `${r[4].toFixed(1)} km/h${r[GAP] === null || t === spot.ref ? '' : ' · ' + signed(r[GAP], ' s', 1)}${tail}`
-      : `${r[4].toFixed(1)} km/h · ${r[5] === null ? 'no height' : Math.round(r[5]) + ' m'}${tail}`;
+      ? `${r[4].toFixed(1)} km/h${r[GAP] === null || t === spot.ref ? '' : ' · ' + signed(r[GAP], ' s', 1)}${soln}${tail}`
+      : `${r[4].toFixed(1)} km/h · ${r[5] === null ? 'no height' : Math.round(r[5]) + ' m'}${soln}${tail}`;
   }
-  const lead = on[0];
+  const lead = on[0], rxs = on.filter(t => t.rx);
   if (playing && lead && map && !map.getBounds().contains([lead.r[0], lead.r[1]])) map.panTo([lead.r[0], lead.r[1]]);
   for (const c of charts) {
     if (!active(c) || !c.cur) continue;
     const x = c.x(cur); c.cur.setAttribute('x1', x); c.cur.setAttribute('x2', x);
-    c.b.textContent = on.length !== 1 || lead.r[c.k] === null ? '' : c.val(lead.r[c.k]);
+    // the value at the cursor, when only one shown item has a line in this chart
+    const src = c.rx ? rxs : on;
+    c.b.textContent = src.length !== 1 || src[0].r[c.k] == null ? '' : c.val(src[0].r[c.k], src[0]);
   }
   $('wt').textContent = on.length ? fmt(cur) : '';
   $('wd').textContent = !on.length ? '' : mode === SPOT ? `${signed(-spot.before, ' m')} … ${signed(spot.after, ' m')}` : 'of ' + fmt(total);
