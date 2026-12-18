@@ -17,25 +17,64 @@ commas all work, and the height may be missing. A `.ubx` file is a u-blox receiv
 - **Tracks:** each track has a checkbox with its colour and name. The first 5 are ticked at the
   start. A track keeps its colour on the map, in the charts and in the list. From the ninth
   track on, the colours repeat with a dashed line. With only one track, there are no checkboxes.
-- **Slider and play:** the slider sets one time, or one distance, from the start, the same for
-  every ticked track. A track that is already over stays at its last point and says
-  "finished". Next to each name you see that track's speed and height at that moment.
+- **Slider and play:** in Time mode the slider sets one moment on the clock, the same for every
+  ticked track, so riders recorded together move together, as they rode. In Distance mode it sets
+  one distance from each track's start. A track that hasn't started yet waits at its first point
+  and says "not yet"; one that is already over stays at its last point and says "finished".
+  Next to each name you see that track's speed and height at that moment.
   You can also drag along a chart or tap the map to jump.
 - **Buttons beside the slider:** ■ stops and goes back to the start (in Spot mode, to the spot).
   |◀ and ▶| move one epoch back or forward: to the previous or next recorded point of the first
-  ticked track (in Spot mode, the first ticked pass). The time under the slider shows tenths of a
-  second and distances show centimetres, so every step is visible.
-- **Time or distance:** the switch at the top changes the charts' horizontal axis.
+  ticked track (in Spot mode, the first ticked pass). Under the slider, Time mode shows the clock
+  time to a tenth of a second (13:48:39.5) and the date; distances show centimetres. So every
+  step is visible.
+- **Time or distance:** the switch at the top changes the charts' horizontal axis. The Time axis
+  is the clock, as on the [timeline](#timeline): it runs from the first ticked track's start to
+  the last one's end, more than a minute with no recording is cut out (a dashed line marks the
+  cut), and its labels are clock times with the date where a new day begins.
+- **Acceleration:** the chart between speed and height shows how fast the speed changes, in
+  m/s²: above 0 is speeding up, below 0 is braking. It always shows and has no tick box. Raw
+  10 Hz speed changes are mostly noise, so each point's acceleration is the slope of the speed
+  over a window around it, 1 s at first. Set the window in the box next to the chart's title,
+  from 0 to 10 s in steps of 0.1 s; 0 uses only the points on either side. In Spot mode each pass
+  uses its own speed, as the Speed chart shows it.
 - **Speed filter:** set a minimum and maximum speed. Parts of a route outside that range turn
   grey on the map and in the charts. Each track shows how far and how long it was inside the
   range, for example "12.4 km, 38 min in range". Recording gaps don't count. Reset brings back
   the full range.
-- **Layout:** on a wide screen (1000 px or more) the charts fill the left half. The right half
+- **Layout:** the [timeline](#timeline) runs across the top. Under it, on a wide screen (1000 px or more), the charts fill the left half. The right half
   has the map with the controls under it: tracks, spot, filters and the receiver data plots. That half
   stays on screen while you scroll the charts, and the controls scroll on their own if they
   don't fit. A narrower screen, like a phone, shows one column: the map, the charts, then the
-  controls. Speed and height charts are twice as tall as the others. Each chart's title has its unit.
+  controls. The speed and height charts are twice as tall as the acceleration chart and the
+  receiver charts. Each chart's title has its unit.
 - The controls sit in a section you can fold away.
+
+## Timeline
+A thin band at the top of the page shows every recording's height against the clock. It stays
+on screen while you scroll, and works as a map of when things were recorded rather than a
+detailed chart.
+
+- **Rows:** recordings made at the same time get rows of their own; ones that don't overlap
+  share a row. Each line has its recording's name above its start; hover the line for the full
+  name and its clock times.
+- **Gaps cut out:** more than a minute with no recording is left out and marked by a dashed
+  line, so nothing is spent on empty time. The axis shows clock times in your time zone, with
+  the date where a new day begins.
+- **Scale:** each line fills its row from its own lowest to its highest point, so the shape of
+  the ride shows. Read heights from the Height chart.
+- **Colours:** the lines have their own muted colours, used nowhere else, so the coloured marks
+  on top stand out.
+- **Cursor:** a short mark in each shown track's colour (each pass's in Spot mode) shows where
+  the slider is. In Time mode every track is at the same moment, so the marks of recordings
+  made together stand one above the other.
+- **Click or drag** on a row (Time and Distance mode) to move the slider to that moment of the
+  recording on that row. A track that wasn't ticked gets ticked.
+- **Spot mode:** each pass's window is a box in its colour on its recording's row, with the
+  pass number ("pass 2" is 2) above it, or low inside it when the place above is taken. A filled
+  box is a ticked pass. Click a box to tick or untick its pass; hover it to see the pass's name
+  and when it went through the spot, and to highlight it in the pass list. Clicking outside the
+  boxes does nothing in Spot mode.
 
 ## u-blox receiver logs (UBX)
 A `.ubx` file is read from its UBX-NAV-PVT messages (u-blox 8 / M8 and later). Other UBX
@@ -100,6 +139,11 @@ What you see:
   can be ticked too. "Partial" means the ride started or ended inside the window.
 - Each pass has its own colour, the same on the map, in the charts and in the list. From the
   ninth pass on, the colours repeat with a dashed line.
+- **Moving the spot along the reference:** in Spot mode, **Spot here** puts the new spot where
+  the reference pass is at the slider's moment, even when that pass isn't ticked. The arrow
+  follows the reference's direction of travel there, and that ride's pass through the new spot
+  stays the reference. So you can walk the spot along your chosen rider's line: move the
+  slider, then click Spot here.
 
 Settings: **Before** and **After** set the window (10 m and 70 m at first; the arrows step 5 m),
 and **Radius** is how close a ride must come to the spot to count (0.5 m at first; the arrows

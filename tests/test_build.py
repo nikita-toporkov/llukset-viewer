@@ -432,6 +432,32 @@ class UbxLogs(Folder):
         self.assertIn("u-blox 8", msg)
 
 
+class StartTime(Folder):
+    """Each track says when its first point was recorded, so the page can line tracks up by the
+    clock: the timeline at the top."""
+
+    def test_every_kind_of_file_has_its_clock_start(self):
+        tracks, _ = self.build(gpx(self.dir / "a.gpx", simulate(20, start=START + timedelta(minutes=5))),
+                               ubx(self.dir / "b.ubx", ubx_ride(50, start=UBX_START + timedelta(seconds=.3))),
+                               csv_semicolons(self.dir / "c.csv", simulate(20)))
+        expected = [START + timedelta(minutes=5), UBX_START + timedelta(seconds=.3), START]
+        for t, when in zip(tracks, expected):
+            self.assertAlmostEqual(t["start"], when.timestamp(), places=3,
+                                   msg=f"{t['name']} (a CSV time without a zone counts as UTC)")
+
+    def test_seconds_count_from_the_start(self):
+        tracks, _ = self.build(gpx(self.dir / "late.gpx", simulate(20, dt=2.0)))
+        t = tracks[0]
+        self.assertEqual(t["points"][0][2], 0)
+        self.assertEqual(t["start"] + t["points"][-1][2], (START + timedelta(seconds=38)).timestamp())
+
+    def test_trim_moves_the_start_to_the_first_kept_point(self):
+        frames = ubx_ride(400, hz=10, speed=5.0)               # 0.5 m apart
+        tracks, _ = self.build(ubx(self.dir / "trim.ubx", frames), "--trim", "50.25")
+        self.assertAlmostEqual(tracks[0]["start"], (UBX_START + timedelta(seconds=10.1)).timestamp(), places=3,
+                               msg="point number 101, 10.1 s into the log, is the first one kept")
+
+
 class Names(Folder):
     def test_ampersand_in_filename(self):
         tracks, html = self.build(gpx(self.dir / "Run & ride.gpx", simulate(10)))
@@ -441,7 +467,7 @@ class Names(Folder):
         # Windows can't store "<" or ">" in a filename, so build the page from a track whose
         # name has them, as a file on Linux or macOS would produce.
         name = 'evil</script><script>alert(1)</script> & "co"'
-        rows = build.analyse([[(a, b, t.timestamp(), e) for a, b, t, e in simulate(10)]], 20, 0)
+        rows, _ = build.analyse([[(a, b, t.timestamp(), e) for a, b, t, e in simulate(10)]], 20, 0)
         html = build.render("<title>__TITLE__</title><script>const T = __DATA__.map(x => x);</script>",
                             "T", [{"name": name, "points": rows}])
         script = html.split("<script>", 1)[1].rsplit("</script>", 1)[0]

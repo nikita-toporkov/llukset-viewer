@@ -176,7 +176,8 @@ def metres(a, b):
 
 
 def analyse(segments, window, trim):
-    """Rows of [lat, lon, seconds, metres, km/h, height, segment number].
+    """Rows of [lat, lon, seconds, metres, km/h, height, segment number], and the clock time of
+    the first row (Unix seconds, UTC): the seconds in the rows count from there.
 
     Points from a receiver log (UBX) bring their own speed, which is kept as it is, and their
     receiver values, which become an 8th item of the row. Their rows keep finer rounding:
@@ -214,7 +215,7 @@ def analyse(segments, window, trim):
     t0, d0 = rows[0][2], rows[0][3]
     deg, sec, dist_m, height_m = (7, 3, 2, 3) if len(rows[0]) > 7 else (6, 1, 1, 1)   # decimals
     return [[round(r[0], deg), round(r[1], deg), round(r[2] - t0, sec), round(r[3] - d0, dist_m),
-             round(r[4], 2), None if r[5] is None else round(r[5], height_m), *r[6:]] for r in rows]
+             round(r[4], 2), None if r[5] is None else round(r[5], height_m), *r[6:]] for r in rows], round(t0, 3)
 
 
 def thin(rows, max_points):
@@ -224,18 +225,20 @@ def thin(rows, max_points):
 
 
 def load_track(path, smooth, trim, max_points):
-    """One file -> {"name": ..., "points": [...]}. Raises TrackError naming the file.
+    """One file -> {"name": ..., "start": ..., "points": [...]}. Raises TrackError naming the file.
 
-    A receiver log (UBX) keeps every point and adds "ubx": {field: [one value per point]}."""
+    "start" is the clock time of the first point, in Unix seconds (UTC); the timeline at the top
+    of the page lines the tracks up by it. A receiver log (UBX) keeps every point and adds
+    "ubx": {field: [one value per point]}."""
     read = READERS.get(path.suffix.lower(), read_csv)
     try:
-        rows = analyse(read(path), smooth, trim)
+        rows, start = analyse(read(path), smooth, trim)
     except (OSError, ValueError, TypeError, KeyError, struct.error, csv.Error, ET.ParseError,
             TrackError) as e:
         raise TrackError(f"Could not read {path.name}: {e}") from e
     if len(rows[0]) == 7:
-        return {"name": path.stem, "points": thin(rows, max_points)}
-    return {"name": path.stem, "points": [r[:7] for r in rows],
+        return {"name": path.stem, "start": start, "points": thin(rows, max_points)}
+    return {"name": path.stem, "start": start, "points": [r[:7] for r in rows],
             "ubx": {k: [r[7][j] for r in rows] for j, k in enumerate(UBX_FIELDS)}}
 
 
