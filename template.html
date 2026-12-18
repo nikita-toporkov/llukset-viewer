@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="icon" href="data:,">
+<title>__TITLE__</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="anonymous">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
+<style>
+:root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--fade:#c9c9c9;
+  --c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--fade:#4d4d4d;
+  --c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:12px 12px 0}
+h1{font-size:1.15rem;margin:0;min-width:0;overflow-wrap:anywhere}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+.mode{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;flex:none}
+.mode button{border:0;background:var(--surface);color:var(--ink2);font:inherit;font-size:.9rem;padding:9px 12px;cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--c1);outline-offset:-2px}
+#map{height:34vh;min-height:200px;border-radius:8px;background:var(--grid);z-index:0}
+#note,#empty{font-size:.85rem;color:var(--ink2);margin:6px 0 0}
+#empty{font-size:1rem;color:var(--ink)}
+/* Map routes. Colours come from CSS so they follow dark mode; Leaflet only sets the shape. */
+.leaflet-overlay-pane path.fade{stroke:#8f8f8f}
+.leaflet-overlay-pane path.c1{stroke:var(--c1)}.leaflet-overlay-pane path.c2{stroke:var(--c2)}
+.leaflet-overlay-pane path.c3{stroke:var(--c3)}.leaflet-overlay-pane path.c4{stroke:var(--c4)}
+.leaflet-overlay-pane path.c5{stroke:var(--c5)}
+.leaflet-overlay-pane path.dot.c1{fill:var(--c1)}.leaflet-overlay-pane path.dot.c2{fill:var(--c2)}
+.leaflet-overlay-pane path.dot.c3{fill:var(--c3)}.leaflet-overlay-pane path.dot.c4{fill:var(--c4)}
+.leaflet-overlay-pane path.dot.c5{fill:var(--c5)}
+.leaflet-overlay-pane path.dot{stroke:#fff}
+figure{margin:10px 0 0;background:var(--surface);border-radius:8px;padding:8px 0 4px}
+figcaption{display:flex;justify-content:space-between;align-items:baseline;padding:0 12px;font-size:.9rem;color:var(--ink2)}
+figcaption b{font-size:1.15rem;color:var(--ink);font-variant-numeric:tabular-nums}
+figure svg{display:block;width:100%;height:clamp(96px,14.5vh,170px);touch-action:pan-y;cursor:ew-resize}
+.plot{position:relative}
+/* Layers: grid and grey lines, then coloured lines, then cursor and dots. Moving the cursor or
+   changing the filter repaints only its own layer, never the long lines underneath. */
+figure svg.lit,figure svg.over{position:absolute;inset:0;pointer-events:none;will-change:transform}
+figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
+#panel{margin-top:10px;background:var(--surface);border-radius:8px;padding:0 12px}
+#panel summary{cursor:pointer;padding:10px 0;font-size:.9rem;color:var(--ink2)}
+#tracks{list-style:none;margin:0;padding:0}
+#tracks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:5px 0;border-top:1px solid var(--grid)}
+#tracks label{display:flex;align-items:center;gap:8px;min-width:0;min-height:32px;cursor:pointer}
+#tracks input{width:20px;height:20px;margin:0;flex:none}
+.sw{flex:none;width:18px;height:4px;border-radius:2px}
+.sw.dash{background-size:7px 4px!important;background-repeat:repeat-x!important}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.now{font-variant-numeric:tabular-nums;text-align:right;font-size:.9rem;white-space:nowrap}
+.st{grid-column:1/-1;font-size:.8rem;color:var(--ink2);font-variant-numeric:tabular-nums;padding-left:28px}
+.single #tracks input{display:none}
+.single .st{padding-left:0}
+#tracks li.off .now,#tracks li.off .st{visibility:hidden}
+.filter{border:0;border-top:1px solid var(--grid);margin:0;padding:8px 0 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
+.filter legend{float:left;grid-column:1/-1;padding:0;font-size:.9rem;color:var(--ink2)}
+.filter input{width:100%;margin:0;height:28px;accent-color:var(--ink)}
+.filter output{font-variant-numeric:tabular-nums;font-size:.9rem;min-width:5.5em;text-align:right}
+.filter button{grid-column:1/-1;justify-self:start;border:1px solid var(--axis);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:.9rem;padding:6px 14px;cursor:pointer}
+#fnone{grid-column:1/-1;margin:0;font-size:.85rem}
+.bar{position:sticky;bottom:0;background:var(--page);padding:8px 0 max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;margin-top:10px;z-index:1}
+#play{width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:var(--surface);font-size:15px;cursor:pointer;grid-row:span 2}
+#play:disabled,#slider:disabled{opacity:.4;cursor:default}
+#slider{width:100%;height:28px;margin:0;accent-color:var(--ink)}
+#where{font-size:.85rem;color:var(--ink2);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between}
+</style>
+</head>
+<body>
+<main>
+<header><h1>__TITLE__</h1>
+<div class="mode" role="group" aria-label="Horizontal axis"><button data-m="2" aria-pressed="true">Time</button><button data-m="3" aria-pressed="false">Distance</button></div></header>
+<div id="map"></div><p id="note" hidden></p><p id="empty" role="status" hidden>Tick a track to see it</p>
+<figure><figcaption><span>Speed</span><b id="vs"></b></figcaption><div class="plot"><svg id="cs" role="img" aria-label="Speed along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
+<figure id="fh"><figcaption><span>Height</span><b id="vh"></b></figcaption><div class="plot"><svg id="ch" role="img" aria-label="Height along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
+<details id="panel" open><summary>Tracks and speed filter</summary>
+<ul id="tracks"></ul>
+<fieldset class="filter"><legend>Speed filter</legend>
+<label for="fmin">Min</label><input id="fmin" type="range" min="0" value="0"><output id="omin" for="fmin"></output>
+<label for="fmax">Max</label><input id="fmax" type="range" min="0"><output id="omax" for="fmax"></output>
+<p id="fnone" role="status" hidden>No points are in this speed range. The routes stay grey.</p>
+<button id="freset" type="button">Reset</button>
+</fieldset>
+</details>
+<div class="bar"><button id="play" aria-label="Play">▶</button><input id="slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Time or distance from the start"><div id="where"><span id="wt"></span><span id="wd"></span></div></div>
+</main>
+<script>
+// Each track: {name, points}. Each point: [lat, lon, seconds, metres, km/h, height, segment]
+const T = __DATA__.map((t, i) => {
+  const P = t.points, n = P.length;
+  return {name: t.name, P, last: n - 1, i, cls: 'c' + (i % 5 + 1), color: `var(--c${i % 5 + 1})`, dash: i >= 5,
+    on: i < 5, ok: new Uint8Array(n).fill(1)};   // ok[i] = point i is inside the speed filter
+});
+const $ = id => document.getElementById(id);
+let mode = 2, cur = 0, playing = false;
+const shown = () => T.filter(t => t.on);
+const end = () => Math.max(1e-9, ...shown().map(t => t.P[t.last][mode]));
+const clock = s => { s = Math.round(s); const p = n => String(n).padStart(2, '0');
+  return `${Math.floor(s / 3600)}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
+const km = m => (m / 1000).toFixed(2) + ' km';
+const fmt = v => mode === 2 ? clock(v) : km(v);
+const DASH = '7 5';
+// A stretch from point i to i + 1: same recording segment, and both points pass the filter.
+const joined = (t, i) => t.P[i][6] === t.P[i + 1][6];
+const lit = (t, i) => t.ok[i] && t.ok[i + 1] && joined(t, i);
+if (T.length < 2) document.body.classList.add('single');
+
+// ---- Map
+let map, place = () => {};
+if (window.L) {
+  map = L.map('map');
+  let loaded = false;
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'})
+    .on('tileload', () => { loaded = true; $('note').hidden = true; })
+    .on('tileerror', () => { if (!loaded) note('The map background could not load here. The tracks still work.'); })
+    .addTo(map);
+  for (const t of T) {
+    t.ll = t.P.map(r => L.latLng(r[0], r[1]));   // made once; filter redraws reuse them
+    const segs = [];
+    t.ll.forEach((p, i) => { if (!i || !joined(t, i - 1)) segs.push([]); segs.at(-1).push(p); });
+    const dashArray = t.dash ? DASH : null;
+    t.casing = L.polyline(segs, {color: '#fff', weight: 8, opacity: .85, interactive: false});
+    t.faded = L.polyline(segs, {color: '#8f8f8f', className: 'fade', weight: 4, dashArray, interactive: false});
+    t.lit = L.polyline([], {color: '#888', className: t.cls, weight: 4, dashArray, interactive: false});
+    t.dot = L.circleMarker([t.P[0][0], t.P[0][1]], {radius: 8, className: 'dot ' + t.cls, weight: 3, fillOpacity: 1, interactive: false});
+    t.layer = L.layerGroup([t.casing, t.faded, t.lit, t.dot]);
+  }
+  // Ticked tracks go on the map in reverse, so track 1 ends up on top.
+  place = () => { for (const t of [...T].reverse()) { t.layer.remove(); if (t.on) t.layer.addTo(map); } };
+  place();
+  const start = shown().length ? shown() : T;
+  map.fitBounds(L.featureGroup(start.map(t => t.faded)).getBounds(), {padding: [18, 18]});   // only here, never again
+  map.on('click', e => {                         // jump to the nearest point on any ticked track
+    const k = Math.cos(e.latlng.lat * Math.PI / 180); let best = null, bd = Infinity;
+    for (const t of shown()) for (const r of t.P) {
+      const d = (r[0] - e.latlng.lat) ** 2 + ((r[1] - e.latlng.lng) * k) ** 2;
+      if (d < bd) { bd = d; best = r; }
+    }
+    if (best) { stop(); go(best[mode], true); }
+  });
+} else note('The map library could not load. The charts still work.');
+function note(t) { $('note').textContent = t; $('note').hidden = false; }
+
+// ---- Track list (names go in with textContent: they come from filenames)
+for (const t of T) {
+  const li = document.createElement('li'), lab = document.createElement('label'), box = document.createElement('input');
+  const sw = document.createElement('i'), nm = document.createElement('span');
+  box.type = 'checkbox'; box.checked = t.on; box.style.accentColor = t.color;
+  sw.className = 'sw'; sw.style.background = t.dash ? `linear-gradient(90deg,${t.color} 60%,transparent 0)` : t.color;
+  if (t.dash) sw.classList.add('dash');
+  nm.className = 'nm'; nm.textContent = t.name; nm.title = t.name;
+  t.now = document.createElement('span'); t.now.className = 'now';
+  t.st = document.createElement('span'); t.st.className = 'st';
+  lab.append(box, sw, nm); li.append(lab, t.now, t.st); $('tracks').append(li); t.li = li;
+  box.addEventListener('change', () => { t.on = box.checked; ticked(); });
+}
+
+// ---- Charts: the lines are drawn in draw() and refilter(); go() only moves cursor, dots and numbers
+const PAD = {l: 44, r: 14, t: 12, b: 22};
+const charts = [{svg: $('cs'), k: 4, zero: true, b: $('vs')}, {svg: $('ch'), k: 5, zero: false, b: $('vh')}]
+  .filter(c => T.some(t => t.P.some(r => r[c.k] !== null)));
+if (!charts.some(c => c.k === 5)) $('fh').hidden = true;
+for (const c of charts) {                        // y-axes cover every track, so ticking never rescales them
+  let lo = Infinity, hi = -Infinity;
+  for (const t of T) for (const r of t.P) if (r[c.k] !== null) { lo = Math.min(lo, r[c.k]); hi = Math.max(hi, r[c.k]); }
+  if (c.zero) lo = 0;
+  if (hi - lo < 1) hi = lo + 1;
+  c.sy = nice(hi - lo, 3); c.lo = Math.floor(lo / c.sy) * c.sy; c.hi = Math.ceil(hi / c.sy) * c.sy;
+}
+function nice(span, n) { const raw = span / n, p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].find(m => m * p >= raw) * p; }
+const SVG = 'http://www.w3.org/2000/svg';
+function el(name, attrs) { const e = document.createElementNS(SVG, name); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+// Path through the points of one track; keep(t, i) says whether the stretch i -> i + 1 is drawn.
+// The "x,y" text of every point is worked out once per draw(), so filter redraws only join strings.
+function pathD(c, t, keep) {
+  const xy = c.xy.get(t);
+  let d = '', pen = false;
+  for (let i = 0; i < t.last; i++) {
+    if (xy[i] === null || xy[i + 1] === null || !keep(t, i)) { pen = false; continue; }
+    if (!pen) d += 'M' + xy[i];
+    d += 'L' + xy[i + 1]; pen = true;
+  }
+  return d;
+}
+function draw() {
+  const total = end(), on = shown();
+  for (const c of charts) {
+    const w = c.svg.clientWidth, h = c.svg.clientHeight, {lo, hi, sy} = c;
+    c.x = v => PAD.l + v / total * (w - PAD.l - PAD.r);
+    c.y = v => h - PAD.b - (v - lo) / (hi - lo) * (h - PAD.t - PAD.b);
+    let g = '';
+    for (let v = lo; v <= hi + sy / 2; v += sy)
+      g += `<line x1="${PAD.l}" x2="${w - PAD.r}" y1="${c.y(v)}" y2="${c.y(v)}" stroke="var(--grid)"/><text x="${PAD.l - 7}" y="${c.y(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
+    if (on.length) {
+      const count = w < 500 ? 4 : 8;
+      const sx = mode === 2 ? ([10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 43200].find(s => total / s <= count) || 86400 * Math.ceil(total / 86400 / count))
+                            : nice(total, count);
+      for (let v = 0; v <= total; v += sx) {
+        const t = mode === 2 ? (sx < 60 ? `${v} s` : `${v / 60} min`) : (total < 2000 ? `${v} m` : `${+(v / 1000).toFixed(2)} km`);
+        if (c.x(v) < w - 30) g += `<text x="${c.x(v)}" y="${h - 6}" text-anchor="${v ? 'middle' : 'start'}">${t}</text>`;
+      }
+    }
+    c.svg.innerHTML = g;
+    const fadeG = el('g', {fill: 'none', stroke: 'var(--fade)', 'stroke-width': 2, 'stroke-linejoin': 'round'});
+    const litG = el('g', {fill: 'none', 'stroke-width': 2, 'stroke-linejoin': 'round'});
+    c.lines = new Map(); c.xy = new Map();
+    for (const t of on) c.xy.set(t, t.P.map(r => r[c.k] === null ? null : c.x(r[mode]).toFixed(1) + ',' + c.y(r[c.k]).toFixed(1)));
+    for (const t of [...on].reverse()) {       // track 1 on top
+      const dash = t.dash ? {'stroke-dasharray': DASH} : {};
+      fadeG.append(el('path', {d: pathD(c, t, joined), ...dash}));
+      const p = el('path', {stroke: t.color, ...dash}); litG.append(p); c.lines.set(t, p);
+    }
+    c.cur = el('line', {y1: PAD.t, y2: h - PAD.b, stroke: 'var(--ink)'});
+    c.dots = new Map();
+    const dotG = el('g', {stroke: 'var(--surface)', 'stroke-width': 2});
+    for (const t of [...on].reverse()) { const d = el('circle', {r: 5.5, fill: t.color}); dotG.append(d); c.dots.set(t, d); }
+    c.svg.append(fadeG);
+    c.svg.nextElementSibling.replaceChildren(litG);
+    c.over = c.svg.parentNode.lastElementChild; c.over.replaceChildren(c.cur, dotG);
+    c.cur.setAttribute('visibility', on.length ? 'visible' : 'hidden');
+  }
+  paintFilter();
+}
+
+// ---- Speed filter. Redraws only the coloured parts, at most once per animation frame.
+const topSpeed = Math.max(1, Math.ceil(Math.max(...T.flatMap(t => t.P.map(r => r[4])))));
+for (const id of ['fmin', 'fmax']) { $(id).max = topSpeed; $(id).step = topSpeed <= 20 ? .5 : 1; }
+$('fmax').value = topSpeed;
+let fLo = 0, fHi = topSpeed, pending = 0;
+function readFilter(moved) {
+  let a = +$('fmin').value, b = +$('fmax').value;
+  if (a > b) { if (moved === 'fmin') $('fmin').value = a = b; else $('fmax').value = b = a; }   // min never above max
+  fLo = a; fHi = b;
+  $('omin').value = $('omin').textContent = `${a} km/h`; $('omax').value = $('omax').textContent = `${b} km/h`;
+  $('fmin').setAttribute('aria-valuetext', `${a} kilometres per hour`); $('fmax').setAttribute('aria-valuetext', `${b} kilometres per hour`);
+  if (!pending) pending = requestAnimationFrame(() => { pending = 0; refilter(); });
+}
+function refilter() {
+  for (const t of T) for (let i = 0; i <= t.last; i++) { const s = t.P[i][4]; t.ok[i] = s >= fLo && s <= fHi; }
+  paintFilter();
+}
+function paintFilter() {
+  let any = false;
+  for (const t of T) {
+    let m = 0, s = 0;
+    const runs = [];
+    const onMap = t.ll && t.on;
+    for (let i = 0; i < t.last; i++) {
+      if (!lit(t, i)) continue;
+      const a = t.P[i], b = t.P[i + 1];
+      m += b[3] - a[3]; s += b[2] - a[2];
+      if (!onMap) continue;
+      if (!i || !lit(t, i - 1)) runs.push([t.ll[i]]);
+      runs.at(-1).push(t.ll[i + 1]);
+    }
+    if (t.on && runs.length) any = true;
+    t.st.textContent = `${(m / 1000).toFixed(1)} km, ${Math.round(s / 60)} min in range`;
+    if (onMap) t.lit.setLatLngs(runs);
+    for (const c of charts) { const p = c.lines.get(t); if (p) p.setAttribute('d', pathD(c, t, lit)); }
+  }
+  $('fnone').hidden = any || !shown().length;
+}
+$('fmin').addEventListener('input', () => readFilter('fmin'));
+$('fmax').addEventListener('input', () => readFilter('fmax'));
+$('freset').onclick = () => { $('fmin').value = 0; $('fmax').value = topSpeed; readFilter(); };
+
+// ---- One shared time or distance from the start drives every ticked track
+function at(t, v) {                              // interpolate between recorded points
+  const P = t.P;
+  if (v >= P[t.last][mode]) return [...P[t.last]];
+  let a = 0, b = t.last;
+  while (b - a > 1) { const m = (a + b) >> 1; P[m][mode] <= v ? a = m : b = m; }
+  const p = P[a], q = P[b], f = q[mode] > p[mode] ? Math.min(1, Math.max(0, (v - p[mode]) / (q[mode] - p[mode]))) : 0;
+  if (p[6] !== q[6]) { const r = [...(f < .5 ? p : q)]; r[mode] = v; return r; }
+  return p.map((x, i) => x === null || q[i] === null ? null : x + (q[i] - x) * f);
+}
+function go(v, moveSlider) {
+  const on = shown(), total = end();
+  cur = Math.min(total, Math.max(0, v));
+  for (const t of on) {
+    const r = at(t, cur), done = cur >= t.P[t.last][mode] && cur > 0;
+    t.r = r;
+    if (t.dot) t.dot.setLatLng([r[0], r[1]]);
+    for (const c of charts) {
+      const d = c.dots.get(t);
+      if (!d) continue;
+      d.setAttribute('visibility', r[c.k] === null ? 'hidden' : 'visible');
+      if (r[c.k] !== null) { d.setAttribute('cx', c.x(Math.min(cur, t.P[t.last][mode]))); d.setAttribute('cy', c.y(r[c.k])); }
+    }
+    t.now.textContent = `${r[4].toFixed(1)} km/h · ${r[5] === null ? 'no height' : Math.round(r[5]) + ' m'}${done ? ' · finished' : ''}`;
+  }
+  const lead = on[0];
+  if (playing && lead && map && !map.getBounds().contains([lead.r[0], lead.r[1]])) map.panTo([lead.r[0], lead.r[1]]);
+  for (const c of charts) {
+    const x = c.x(cur); c.cur.setAttribute('x1', x); c.cur.setAttribute('x2', x);
+    c.b.textContent = on.length !== 1 ? '' : c.k === 4 ? lead.r[4].toFixed(1) + ' km/h' : lead.r[5] === null ? 'no data' : Math.round(lead.r[5]) + ' m';
+  }
+  $('wt').textContent = on.length ? fmt(cur) : ''; $('wd').textContent = on.length ? 'of ' + fmt(total) : '';
+  if (moveSlider) $('slider').value = cur / total * 1000;
+  $('slider').setAttribute('aria-valuetext', !on.length ? 'No track ticked'
+    : `${fmt(cur)} from the start. ` + on.map(t => `${t.name}: ${t.r[4].toFixed(1)} km/h`).join(', '));
+}
+$('slider').addEventListener('input', e => { stop(); go(e.target.value / 1000 * end()); });
+for (const c of charts) {
+  const move = e => { if (!shown().length) return; stop(); go((e.clientX - c.svg.getBoundingClientRect().left - PAD.l) / (c.svg.clientWidth - PAD.l - PAD.r) * end(), true); };
+  c.svg.addEventListener('pointerdown', e => { c.svg.setPointerCapture(e.pointerId); move(e); });
+  c.svg.addEventListener('pointermove', e => { if (e.buttons) move(e); });
+}
+document.querySelectorAll('.mode button').forEach(b => b.onclick = () => {
+  const lead = shown()[0], r = lead && at(lead, cur);
+  mode = +b.dataset.m;                           // keep the first ticked track at the same place
+  document.querySelectorAll('.mode button').forEach(o => o.setAttribute('aria-pressed', o === b));
+  draw(); go(r ? r[mode] : 0, true);
+});
+function ticked() {                              // a checkbox changed: never moves the map
+  const on = shown();
+  for (const t of T) t.li.classList.toggle('off', !t.on);
+  place();
+  $('empty').hidden = on.length > 0;
+  $('slider').disabled = $('play').disabled = !on.length;
+  if (!on.length) stop();
+  draw(); go(cur, true);
+}
+let prev;
+function stop() { playing = false; $('play').textContent = '▶'; $('play').setAttribute('aria-label', 'Play'); }
+function tick(now) {
+  if (!playing) return;
+  go(cur + (now - prev) / 40000 * end(), true); prev = now;   // longest ticked track in 40 s
+  cur >= end() ? stop() : requestAnimationFrame(tick);
+}
+$('play').onclick = () => {
+  if (playing) return stop();
+  if (cur >= end()) cur = 0;
+  playing = true; $('play').textContent = '❚❚'; $('play').setAttribute('aria-label', 'Pause');
+  prev = performance.now(); requestAnimationFrame(tick);
+};
+readFilter(); ticked();
+addEventListener('resize', () => { draw(); go(cur, true); });
+</script>
+</body>
+</html>
