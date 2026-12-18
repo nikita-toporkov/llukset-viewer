@@ -22,7 +22,37 @@ commas all work, and the height may be missing.
   grey on the map and in both charts. Each track shows how far and how long it was inside the
   range, for example "12.4 km, 38 min in range". Recording gaps don't count. Reset brings back
   the full range.
-- On a phone, the track list and filter sit in a section you can fold away.
+- On a phone, the track list, the spot controls and the filter sit in a section you can fold away.
+
+## Compare passes at one spot
+Pick a spot to see how every ride went through it, lined up metre by metre.
+
+1. Click **Set spot on map**, then click the map. Or move the slider and click **Spot here**,
+   which uses the first ticked ride's current position.
+2. The arrow shows the direction being compared, taken from the first ride through the spot.
+   **Flip direction** compares the rides going the other way instead.
+3. The page switches to **Spot**: the horizontal axis now runs from 100 m before the spot to
+   200 m after it. Each time a ride goes through the spot counts as one pass, for example
+   "track2 · pass 3".
+
+What you see:
+- **Speed (raw):** speed from one point to the next, without smoothing, so short braking and
+  accelerating stay visible. It is also noisier.
+- **Seconds lost to reference:** how far each pass falls behind (above 0) or gains (below 0)
+  against the reference pass, counted from the start of the window. A line going up means
+  losing time there. Choose the reference with the "reference" button in the pass list.
+- Each ride's quickest pass is ticked at the start. Its other passes are listed lighter and can
+  be ticked too. "Partial" means the ride started or ended inside the window.
+
+Settings: **Before** and **After** set the window, and **Radius** is how close a ride must come
+to the spot to count. **Ignore jumps over** skips GPS points that would mean an impossible
+speed, such as 30 m in one second.
+
+The page address remembers the spot (`…#spot=…`), so you can send a link that opens on it.
+
+Good to know: distances come from GPS, and every rider's measured distance differs slightly.
+Close to the spot the passes line up well; far from it they can drift by a few metres. At low
+speed, GPS jitter makes measured distances longer than the real ones.
 
 ## Preview on your computer
     python build.py
