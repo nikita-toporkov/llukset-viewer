@@ -1,3 +1,5 @@
 site/
 __pycache__/
 HANDOVER.md
+# u-blox receiver logs: real rides, kept on this computer only
+data/*.ubx

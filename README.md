@@ -41,7 +41,8 @@ points a second. More than 1 s without a point is a recording gap (with slow log
 2.5 recording intervals). The receiver's height above mean sea level (hMSL) is the height.
 
 - **Speed** is the receiver's own 3D speed, from its north, east and down velocity. It is shown
-  as measured, without smoothing, in every mode. Distance is measured along the map, so on a
+  as measured, without smoothing, in every mode. The receiver logs velocities and the speed
+  accuracy in mm/s; the page shows both in km/h (mm/s × 0.0036). Distance is measured along the map, so on a
   steep slope the speed is a little higher than distance divided by time.
 - **Receiver data:** below the speed and height charts, one chart for each of the receiver's
   values. Untick a value under "Receiver data (UBX)" in the controls to hide its chart.
@@ -77,7 +78,8 @@ Pick a spot to see how every ride went through it, lined up metre by metre.
 1. Click **Set spot on map**, then click the map. Or move the slider and click **Spot here**,
    which uses the first ticked ride's current position.
 2. The arrow shows the direction being compared, taken from the first ride through the spot.
-   **Flip direction** compares the rides going the other way instead.
+   It is half see-through, so the lines under it stay visible. **Flip direction** compares the
+   rides going the other way instead.
 3. The page switches to **Spot**: the horizontal axis now runs from 100 m before the spot to
    200 m after it. Each time a ride goes through the spot counts as one pass, for example
    "track2 · pass 3".
@@ -95,7 +97,8 @@ What you see:
   ninth pass on, the colours repeat with a dashed line.
 
 Settings: **Before** and **After** set the window, and **Radius** is how close a ride must come
-to the spot to count. **Ignore jumps over** skips GPS points that would mean an impossible
+to the spot to count. All three go down to 0.01 m; a small window shows its distances with
+more decimals. **Ignore jumps over** skips GPS points that would mean an impossible
 speed, such as 30 m in one second (GPX and CSV tracks only).
 
 The page address remembers the spot (`…#spot=…`), so you can send a link that opens on it.
