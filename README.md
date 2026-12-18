@@ -21,13 +21,17 @@ commas all work, and the height may be missing. A `.ubx` file is a u-blox receiv
   every ticked track. A track that is already over stays at its last point and says
   "finished". Next to each name you see that track's speed and height at that moment.
   You can also drag along a chart or tap the map to jump.
+- **Buttons beside the slider:** ■ stops and goes back to the start (in Spot mode, to the spot).
+  |◀ and ▶| move one epoch back or forward: to the previous or next recorded point of the first
+  ticked track (in Spot mode, the first ticked pass). The time under the slider shows tenths of a
+  second and distances show centimetres, so every step is visible.
 - **Time or distance:** the switch at the top changes the charts' horizontal axis.
 - **Speed filter:** set a minimum and maximum speed. Parts of a route outside that range turn
   grey on the map and in the charts. Each track shows how far and how long it was inside the
   range, for example "12.4 km, 38 min in range". Recording gaps don't count. Reset brings back
   the full range.
 - **Layout:** on a wide screen (1000 px or more) the charts fill the left half. The right half
-  has the map with the controls under it: tracks, receiver data, spot and filters. That half
+  has the map with the controls under it: tracks, spot, filters and the receiver data plots. That half
   stays on screen while you scroll the charts, and the controls scroll on their own if they
   don't fit. A narrower screen, like a phone, shows one column: the map, the charts, then the
   controls. Speed and height charts are twice as tall as the others. Each chart's title has its unit.
@@ -80,8 +84,8 @@ Pick a spot to see how every ride went through it, lined up metre by metre.
 2. The arrow shows the direction being compared, taken from the first ride through the spot.
    It is half see-through, so the lines under it stay visible. **Flip direction** compares the
    rides going the other way instead.
-3. The page switches to **Spot**: the horizontal axis now runs from 100 m before the spot to
-   200 m after it. Each time a ride goes through the spot counts as one pass, for example
+3. The page switches to **Spot**: the horizontal axis now runs from 10 m before the spot to
+   70 m after it. Each time a ride goes through the spot counts as one pass, for example
    "track2 · pass 3".
 
 What you see:
@@ -89,16 +93,17 @@ What you see:
   speeds are raw here (the title says "Speed, raw"): from one point to the next, without
   smoothing, so short braking and accelerating stay visible. They are also noisier.
 - **Time lost to reference:** how far each pass falls behind (above 0) or gains (below 0)
-  against the reference pass, counted from the start of the window. A line going up means
-  losing time there. Choose the reference with the "reference" button in the pass list.
+  against the reference pass, counted from the spot. After the spot it is the time lost since
+  the spot; before the spot, the time lost between that point and the spot. Every line goes
+  through 0 at the spot, so waiting at a start before the spot doesn't count after it. Choose the reference with the "reference" button in the pass list.
 - Every pass that moves through the spot (5 km/h or more) is ticked at the start; slower ones
   can be ticked too. "Partial" means the ride started or ended inside the window.
 - Each pass has its own colour, the same on the map, in the charts and in the list. From the
   ninth pass on, the colours repeat with a dashed line.
 
-Settings: **Before** and **After** set the window, and **Radius** is how close a ride must come
-to the spot to count. All three go down to 0.01 m; a small window shows its distances with
-more decimals. **Ignore jumps over** skips GPS points that would mean an impossible
+Settings: **Before** and **After** set the window (10 m and 70 m at first; the arrows step 5 m),
+and **Radius** is how close a ride must come to the spot to count (0.5 m at first; the arrows
+step 0.05 m). All three go down to 0.01 m; a small window shows its distances with more decimals. **Ignore jumps over** skips GPS points that would mean an impossible
 speed, such as 30 m in one second (GPX and CSV tracks only).
 
 The page address remembers the spot (`…#spot=…`), so you can send a link that opens on it.
@@ -113,6 +118,10 @@ speed, GPS jitter makes measured distances longer than the real ones.
 Then open http://localhost:8000. Opening the file directly may leave the map background blank.
 
 ## Publish
+The published page is built from the `.gpx` files in `data/` (see the `python build.py` line in
+`.github/workflows/deploy.yml`). The `.ubx` logs are in `.gitignore`, so they stay on your
+computer and never reach GitHub.
+
 1. Push this folder to a GitHub repo with a `main` branch.
 2. In the repo, set Settings > Pages > Source to "GitHub Actions".
 3. Run the workflow from the Actions tab, or push again.

@@ -81,6 +81,7 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 .spot .row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;clear:both}
 .spot .nums{margin-top:8px;font-size:.9rem}
 .spot .nums label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.spot input[type=number]:invalid{box-shadow:none}
 .spot input[type=number]{width:4.8em;font:inherit;padding:4px 6px;border:1px solid var(--axis);border-radius:6px;background:var(--surface);color:var(--ink)}
 #sstat{margin:8px 0 0;font-size:.85rem;color:var(--ink2)}
 .picking .leaflet-container{cursor:crosshair}
@@ -98,11 +99,15 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 .carr legend{float:left;width:100%;padding:0;font-size:.9rem;color:var(--ink2);margin-bottom:6px}
 .carr .row{clear:both;display:flex;flex-wrap:wrap;gap:6px 8px}
 .leaflet-marker-pane .arrow svg{display:block;overflow:visible}
-.bar{position:sticky;bottom:0;background:var(--page);padding:8px 0 max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;align-items:center;margin-top:10px;z-index:1}
-#play{width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:var(--surface);font-size:15px;cursor:pointer;grid-row:span 2}
-#play:disabled,#slider:disabled{opacity:.4;cursor:default}
-#slider{width:100%;height:28px;margin:0;accent-color:var(--ink)}
-#where{font-size:.85rem;color:var(--ink2);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between}
+.bar{position:sticky;bottom:0;background:var(--page);padding:8px 0 max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"keys slider" "keys where";gap:2px 10px;align-items:center;margin-top:10px;z-index:1}
+.keys{grid-area:keys;display:flex;align-items:center;gap:6px}
+.keys button{width:36px;height:36px;border-radius:50%;border:1px solid var(--axis);background:var(--surface);color:var(--ink);cursor:pointer;display:grid;place-items:center;padding:0}
+.keys svg{width:16px;height:16px;fill:currentColor}
+#play{width:44px;height:44px;border:0;background:var(--ink);color:var(--surface);font-size:15px}
+.keys button:disabled,#slider:disabled{opacity:.4;cursor:default}
+#slider{grid-area:slider;width:100%;height:28px;margin:0;accent-color:var(--ink)}
+#where{grid-area:where;font-size:.85rem;color:var(--ink2);font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 8px}
+@media(max-width:599px){.bar{grid-template-areas:"keys where" "slider slider"}}   /* phone: a full-width slider */
 /* Two columns on wide screens: the plots on the left; on the right the map with the controls
    under it, kept on screen while the plots scroll. Controls that don't fit scroll on their own. */
 @media(min-width:1000px){
@@ -124,10 +129,9 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 <details id="panel" open><summary>Tracks, spot and filters</summary>
 <ul id="tracks" class="list"></ul>
 <ul id="passes" class="list" hidden></ul>
-<fieldset id="xsel" class="xsel" hidden><legend>Receiver data (UBX)</legend><div class="row" id="xboxes"></div></fieldset>
 <fieldset class="spot"><legend>Compare passes at a spot</legend>
 <div class="row"><button id="spick" type="button" aria-pressed="false">Set spot on map</button><button id="shere" type="button">Spot here</button><button id="sflip" type="button" disabled>Flip direction</button><button id="sclear" type="button" disabled>Clear</button></div>
-<div class="row nums"><label>Before <input id="sbefore" type="number" min="0.01" max="5000" step="any" value="100"> m</label><label>After <input id="safter" type="number" min="0.01" max="5000" step="any" value="200"> m</label><label>Radius <input id="sradius" type="number" min="0.01" max="200" step="any" value="20"> m</label><label id="ljump">Ignore jumps over <input id="sjump" type="number" min="10" max="400" step="5" value="60"> km/h</label></div>
+<div class="row nums"><label>Before <input id="sbefore" type="number" min="0" max="5000" step="5" value="10"> m</label><label>After <input id="safter" type="number" min="0" max="5000" step="5" value="70"> m</label><label>Radius <input id="sradius" type="number" min="0" max="200" step="0.05" value="0.5"> m</label><label id="ljump">Ignore jumps over <input id="sjump" type="number" min="10" max="400" step="5" value="60"> km/h</label></div>
 <p id="sstat" role="status">Pick a spot to compare every pass through it, lined up by distance.</p>
 </fieldset>
 <fieldset class="filter"><legend>Speed filter</legend>
@@ -139,14 +143,20 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 <fieldset class="carr" id="fcarr" hidden><legend>RTK solution (UBX logs): show in colour</legend>
 <div class="row"><button type="button" data-c="0" aria-pressed="true">All</button><button type="button" data-c="1" aria-pressed="false">Float + fixed</button><button type="button" data-c="2" aria-pressed="false">Fixed only</button></div>
 </fieldset>
+<fieldset id="xsel" class="xsel" hidden><legend>Receiver data (UBX)</legend><div class="row" id="xboxes"></div></fieldset>
 </details>
 </div>
 <div class="plots">
 <figure class="big"><figcaption><span id="ls">Speed (km/h)</span><b id="vs"></b></figcaption><div class="plot"><svg id="cs" role="img" aria-label="Speed along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
 <figure class="big" id="fh"><figcaption><span>Height (m)</span><b id="vh"></b></figcaption><div class="plot"><svg id="ch" role="img" aria-label="Height along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
-<figure id="fg" hidden><figcaption><span>Time lost to reference (s) <small>(below 0 = gained)</small></span><b id="vg"></b></figcaption><div class="plot"><svg id="cg" role="img" aria-label="Seconds lost or gained against the reference pass"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
+<figure id="fg" hidden><figcaption><span>Time lost to reference (s) <small>(counted from the spot; below 0 = gained)</small></span><b id="vg"></b></figcaption><div class="plot"><svg id="cg" role="img" aria-label="Seconds lost or gained against the reference pass, counted from the spot"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
 <div id="xfigs"></div>
-<div class="bar"><button id="play" aria-label="Play">▶</button><input id="slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Time or distance from the start"><div id="where"><span id="wt"></span><span id="wd"></span></div></div>
+<div class="bar"><div class="keys" role="group" aria-label="Playback">
+<button id="bstop" type="button" aria-label="Stop: back to the start" title="Stop: back to the start"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1"/></svg></button>
+<button id="bback" type="button" aria-label="One epoch back" title="One epoch back"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="2.2" height="10"/><path d="M14 3v10L5.5 8z"/></svg></button>
+<button id="play" type="button" aria-label="Play">▶</button>
+<button id="bfwd" type="button" aria-label="One epoch forward" title="One epoch forward"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3v10l8.5-5z"/><rect x="11.8" y="3" width="2.2" height="10"/></svg></button>
+</div><input id="slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Time or distance from the start"><div id="where"><span id="wt"></span><span id="wd"></span></div></div>
 </div>
 </main>
 <script>
@@ -179,7 +189,7 @@ const anyRx = T.some(t => t.rx);
 const anyGps = T.some(t => !t.rx);                 // a GPX or CSV track: speed from positions, which can jump
 const $ = id => document.getElementById(id);
 let mode = TIME, cur = 0, playing = false, passes = [];
-const spot = {at: null, dir: null, before: 100, after: 200, radius: 20, jump: 60, ref: null};
+const spot = {at: null, dir: null, before: 10, after: 70, radius: .5, jump: 60, ref: null};
 let hashSaved = '';                    // the #spot=… this page wrote itself
 const items = () => mode === SPOT ? passes : T;
 const shown = () => items().filter(t => t.on);
@@ -193,7 +203,9 @@ const secs = s => s < 1 ? s.toFixed(3) + ' s' : s < 120 ? s.toFixed(1) + ' s' : 
 // Metres from the spot: whole metres for a window of 300 m or more, down to millimetres for a tiny one
 const spotDec = () => Math.max(0, Math.min(3, Math.ceil(Math.log10(300 / (spot.before + spot.after)) - 1e-9)));
 const fromSpot = (v, d = spotDec()) => +Math.abs(v).toFixed(d) === 0 ? 'at the spot' : signed(v, ' m', d) + ' from the spot';
-const fmt = v => mode === TIME ? clock(v) : mode === DIST ? km(v) : fromSpot(v);
+// The cursor's position: tenths of a second and centimetres, so a one-epoch step always shows
+const tenths = s => { const d = Math.round(s * 10); return clock(Math.floor(d / 10)) + '.' + d % 10; };
+const fmt = v => mode === TIME ? tenths(v) : mode === DIST ? v.toFixed(2) + ' m' : fromSpot(v, Math.max(2, spotDec()));
 const DASH = '7 5';
 const SOLN = ['no RTK', 'RTK float', 'RTK fixed'];
 let rxOn = false, arrowsOn = true;     // a UBX track is shown; course arrows instead of dots
@@ -633,15 +645,20 @@ function findPasses() {
   }
   return {list, other: found.length - same.length};
 }
-// Seconds lost to the reference: time since the first metre both have, minus the reference's time
+// Seconds lost to the reference, counted from the spot. After the spot: the time this pass needed
+// from the spot to here, minus the reference's time for the same stretch. Before it: the same from
+// here to the spot. So above 0 is time lost on both sides, and every line goes through 0 at the spot.
 function computeGaps() {
   const ref = spot.ref;
   for (const p of passes) {
     if (!ref) { p.P.forEach(r => r[GAP] = null); continue; }
-    const x0 = Math.max(p.P[0][SPOT], ref.P[0][SPOT]), xEnd = ref.P[ref.last][SPOT];
-    const t0 = atBy(p, SPOT, x0)[2], r0 = atBy(ref, SPOT, x0)[2];
-    for (const r of p.P) r[GAP] = r[SPOT] < x0 - 1e-6 || r[SPOT] > xEnd + 1e-6 ? null
-      : +((r[2] - t0) - (atBy(ref, SPOT, r[SPOT])[2] - r0)).toFixed(2);
+    const lo = Math.max(p.P[0][SPOT], ref.P[0][SPOT]), hi = Math.min(p.P[p.last][SPOT], ref.P[ref.last][SPOT]);
+    const t0 = atBy(p, SPOT, 0)[2], r0 = atBy(ref, SPOT, 0)[2];     // both at the spot
+    for (const r of p.P) {
+      const x = r[SPOT];
+      r[GAP] = x < lo - 1e-6 || x > hi + 1e-6 ? null
+        : +(Math.sign(x) * ((r[2] - t0) - (atBy(ref, SPOT, x)[2] - r0))).toFixed(2);
+    }
   }
   spotAxes();
 }
@@ -721,10 +738,12 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && picking) pickMode(f
 $('shere').onclick = () => { const lead = shown()[0]; if (lead && lead.r) setSpot({lat: lead.r[0], lng: lead.r[1]}); };
 $('sflip').onclick = () => { if (spot.dir) { spot.dir = [-spot.dir[0], -spot.dir[1]]; rebuildPasses(false); } };
 $('sclear').onclick = () => { spot.at = null; spot.dir = null; rebuildPasses(false); };
-// Before, After and Radius go down to 1 cm, in steps of 1 cm: RTK logs are that precise
+// Before, After and Radius go down to 1 cm, in steps of 1 cm: RTK logs are that precise. Their arrows
+// step 5 m (Before, After) and 5 cm (Radius); stepping down to 0 gives the 1 cm minimum.
 for (const [id, key, lo, hi] of [['sbefore', 'before', .01, 5000], ['safter', 'after', .01, 5000], ['sradius', 'radius', .01, 200], ['sjump', 'jump', 10, 400]]) {
   $(id).addEventListener('change', () => {
-    const v = Math.min(hi, Math.max(lo, Math.round((+$(id).value || spot[key]) * 100) / 100));
+    const typed = $(id).value === '' ? spot[key] : +$(id).value;     // an emptied box keeps the old value
+    const v = Math.min(hi, Math.max(lo, Math.round((isFinite(typed) ? typed : spot[key]) * 100) / 100));
     $(id).value = spot[key] = v;
     if (key === 'jump') { T.forEach(cleanTrack); setTopSpeed(); readFilter(); }
     if (spot.at) rebuildPasses(false);
@@ -773,7 +792,8 @@ function go(v, moveSlider) {
     c.b.textContent = src.length !== 1 || src[0].r[c.k] == null ? '' : c.val(src[0].r[c.k], src[0]);
   }
   $('wt').textContent = on.length ? fmt(cur) : '';
-  $('wd').textContent = !on.length ? '' : mode === SPOT ? `−${spot.before} m … +${spot.after} m` : 'of ' + fmt(total);
+  $('wd').textContent = !on.length ? '' : mode === SPOT ? `−${spot.before} m … +${spot.after} m`
+    : 'of ' + (mode === TIME ? clock(total) : total < 2000 ? Math.round(total) + ' m' : km(total));
   if (moveSlider) $('slider').value = (cur - s0) / (total - s0) * 1000;
   $('slider').setAttribute('aria-valuetext', !on.length ? 'Nothing ticked'
     : `${fmt(cur)}. ` + on.map(t => `${t.name}: ${t.r[4].toFixed(1)} km/h`).join(', '));
@@ -803,7 +823,9 @@ function refresh(v) {                            // something ticked or changed:
   place();
   $('empty').hidden = on.length > 0;
   $('empty').textContent = mode !== SPOT ? 'Tick a track to see it' : passes.length ? 'Tick a pass to see it' : 'No passes to show: try a bigger radius or Flip direction';
-  $('slider').disabled = $('play').disabled = !on.length;
+  for (const id of ['slider', 'play', 'bstop', 'bback', 'bfwd']) $(id).disabled = !on.length;
+  const home = mode === SPOT ? 'Stop: back to the spot' : 'Stop: back to the start';
+  $('bstop').setAttribute('aria-label', home); $('bstop').title = home;
   if (!on.length) stop();
   draw(); go(v, true);
 }
@@ -821,6 +843,27 @@ $('play').onclick = () => {
   playing = true; $('play').textContent = '❚❚'; $('play').setAttribute('aria-label', 'Pause');
   prev = performance.now(); requestAnimationFrame(tick);
 };
+// Stop: back to the start, or in Spot mode to the spot itself
+$('bstop').onclick = () => { stop(); go(mode === SPOT ? 0 : start(), true); };
+// One epoch back or forward: to the previous or next recorded point of the first ticked track (in
+// Spot mode the first ticked pass). The others follow to the same time or distance, as with the slider.
+function step(dir) {
+  const t = shown()[0];
+  if (!t) return;
+  stop();
+  const P = t.P, k = mode, after = i => P[i][k] > cur + 1e-6, before = i => P[i][k] < cur - 1e-6;
+  let a = 0, b = t.last;
+  if (dir > 0) {                    // the first point after the cursor
+    if (!after(b)) return;
+    while (a < b) { const m = (a + b) >> 1; if (after(m)) b = m; else a = m + 1; }
+  } else {                          // the last point before it
+    if (!before(0)) return;
+    while (a < b) { const m = (a + b + 1) >> 1; if (before(m)) a = m; else b = m - 1; }
+  }
+  go(P[a][k], true);
+}
+$('bback').onclick = () => step(-1);
+$('bfwd').onclick = () => step(1);
 readFilter(); ticked();
 // A link ending in #spot=lat,lon,bearing,before,after,radius,jump opens straight on that spot
 function openHash(fit) {
