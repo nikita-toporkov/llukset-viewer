@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Turn GPS tracks (GPX, CSV or u-blox UBX) into one interactive page: site/index.html.
 
-  python build.py                       uses every .gpx, .csv and .ubx in data/
-  python build.py a.gpx b.ubx           uses these files, in this order
+  python build.py                       uses every .ubx log in data/
+  python build.py a.gpx b.ubx           uses these files, in this order (GPX and CSV only this way)
   python build.py --trim 300            cuts 300 m off both ends of each track
 
 Each file is one trip. CSV needs columns for latitude, longitude, time and height.
@@ -240,16 +240,20 @@ def load_track(path, smooth, trim, max_points):
 
 
 def find_tracks(paths):
-    """The files given, or else every .gpx, .csv and .ubx in data/, sorted by filename."""
+    """The files given, or else the .ubx logs in data/, sorted by filename, and how many GPX and
+    CSV files data/ has. For now those are only used when named on the command line."""
     if paths:
-        return list(paths)
+        return list(paths), 0
     folder = DATA
-    files = sorted((p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SUFFIXES),
-                   key=lambda p: p.name) if folder.is_dir() else []
+    found = ([p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in SUFFIXES]
+             if folder.is_dir() else [])
+    files = sorted((p for p in found if p.suffix.lower() == ".ubx"), key=lambda p: p.name)
+    other = len(found) - len(files)
     if not files:
-        raise TrackError(f"No .gpx, .csv or .ubx files found in {folder}. "
-                         "Put your tracks there or name them on the command line.")
-    return files
+        raise TrackError(f"No .ubx files found in {folder}. " + (
+            f"Its {other} GPX/CSV file{'s' * (other != 1)} are only used when named on the command line."
+            if other else "Put your receiver logs there or name track files on the command line."))
+    return files, other
 
 
 def page_json(tracks):
@@ -267,7 +271,7 @@ def render(template, title, tracks):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("tracks", nargs="*", type=Path, help="track files (default: all in data/)")
+    ap.add_argument("tracks", nargs="*", type=Path, help="track files (default: the .ubx logs in data/)")
     ap.add_argument("--title", default="GPS tracks")
     ap.add_argument("--trim", type=float, default=0, help="metres to cut from each end of each track")
     ap.add_argument("--smooth", type=float, default=20,
@@ -278,8 +282,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     try:
-        tracks = [load_track(p, args.smooth, args.trim, args.max_points)
-                  for p in find_tracks(args.tracks)]
+        files, other = find_tracks(args.tracks)
+        tracks = [load_track(p, args.smooth, args.trim, args.max_points) for p in files]
     except TrackError as e:
         sys.exit(str(e))
 
@@ -290,6 +294,9 @@ def main(argv=None):
     for t in tracks:
         p = t["points"][-1]
         print(f"  {t['name']}: {len(t['points'])} points, {p[3] / 1000:.1f} km, {p[2] / 60:.0f} min")
+    if other:
+        print(f"Left out {other} GPX/CSV file{'s' * (other != 1)} in {DATA}: "
+              "name them on the command line to use them.")
 
 
 if __name__ == "__main__":

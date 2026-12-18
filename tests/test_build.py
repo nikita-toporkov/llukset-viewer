@@ -103,9 +103,10 @@ class Folder(unittest.TestCase):
 
     def build(self, *args):
         """Run build.py's main() and return the page data parsed back out of the HTML."""
-        out = self.dir / "site" / "index.html"
-        with redirect_stdout(io.StringIO()):
+        out, printed = self.dir / "site" / "index.html", io.StringIO()
+        with redirect_stdout(printed):
             build.main([*map(str, args), "--out", str(out)])
+        self.printed = printed.getvalue()
         html = out.read_text(encoding="utf-8")
         script = html.split("<script>", 1)[1].rsplit("</script>", 1)[0]
         self.assertNotIn("</script", script.lower(), "data must not be able to close the script block")
@@ -178,11 +179,13 @@ class MissingHeights(Folder):
 
 
 class SeveralFiles(Folder):
-    def test_each_file_is_its_own_trip_sorted_by_name(self):
+    def test_data_folder_gives_its_ubx_logs_sorted_by_name(self):
         data = self.dir / "data"; data.mkdir()
-        csv_semicolons(data / "b_later.csv", simulate(40, start=START + timedelta(days=3)))
-        gpx(data / "a_first.gpx", simulate(80))
-        gpx(data / "c_third.GPX", simulate(20, lat=61))
+        ubx(data / "b_later.ubx", ubx_ride(40, start=UBX_START + timedelta(days=3)))
+        ubx(data / "a_first.ubx", ubx_ride(80))
+        ubx(data / "c_third.UBX", ubx_ride(20, lat=61))
+        gpx(data / "d_ride.gpx", simulate(30))
+        csv_semicolons(data / "e_ride.csv", simulate(30))
         (data / "notes.txt").write_text("not a track")
         build.DATA, saved = self.dir / "data", build.DATA
         try:
@@ -193,6 +196,19 @@ class SeveralFiles(Folder):
         for t in tracks:
             self.assertEqual(t["points"][0][2:4], [0.0, 0.0], "every trip starts at zero time and distance")
         self.assertEqual([len(t["points"]) for t in tracks], [80, 40, 20])
+        self.assertIn("Left out 2 GPX/CSV files", self.printed)
+
+    def test_data_folder_with_only_gpx_and_csv_says_to_name_them(self):
+        data = self.dir / "data"; data.mkdir()
+        gpx(data / "ride.gpx", simulate(30))
+        csv_semicolons(data / "ride2.csv", simulate(30))
+        build.DATA, saved = data, build.DATA
+        try:
+            msg = self.build_fails()
+        finally:
+            build.DATA = saved
+        self.assertIn("No .ubx files", msg)
+        self.assertIn("2 GPX/CSV files are only used when named on the command line", msg)
 
     def test_files_on_command_line_keep_their_order(self):
         a = gpx(self.dir / "zz.gpx", simulate(10))
@@ -207,7 +223,7 @@ class SeveralFiles(Folder):
             msg = self.build_fails()
         finally:
             build.DATA = saved
-        self.assertIn("No .gpx, .csv or .ubx", msg)
+        self.assertIn("No .ubx files", msg)
 
     def test_one_unreadable_file_stops_the_build_and_is_named(self):
         good = gpx(self.dir / "good.gpx", simulate(10))
@@ -379,16 +395,18 @@ class UbxLogs(Folder):
         self.assertEqual(t["ubx"]["hAcc"][0], .101, "the first kept point is 50.5 m in: number 101")
         self.assertEqual(t["points"][0][2:4], [0, 0])
 
-    def test_folder_with_gpx_csv_and_ubx(self):
+    def test_gpx_csv_and_ubx_named_together(self):
         data = self.dir / "data"; data.mkdir()
-        gpx(data / "a.gpx", simulate(300))
-        ubx(data / "b.UBX", ubx_ride(300))
-        csv_semicolons(data / "c.csv", simulate(20))
+        a = gpx(data / "a.gpx", simulate(300))
+        b = ubx(data / "b.UBX", ubx_ride(300))
+        c = csv_semicolons(data / "c.csv", simulate(20))
         build.DATA, saved = data, build.DATA
         try:
-            tracks, _ = self.build("--max-points", "100")
+            alone, _ = self.build()
         finally:
             build.DATA = saved
+        self.assertEqual([t["name"] for t in alone], ["b"], "the folder gives only its UBX log")
+        tracks, _ = self.build(a, b, c, "--max-points", "100")
         self.assertEqual([t["name"] for t in tracks], ["a", "b", "c"])
         self.assertEqual([("ubx" in t) for t in tracks], [False, True, False])
         self.assertLessEqual(len(tracks[0]["points"]), 101, "GPX is still thinned")

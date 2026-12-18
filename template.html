@@ -10,12 +10,17 @@
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <style>
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--fade:#c9c9c9;
-  --c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac}
+  --c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c8:#ec4647}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--fade:#4d4d4d;
-  --c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b}}
+  --c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--c7:#9887ef;--c8:#eb6263}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
-main{max-width:1000px;margin:auto;padding:12px 12px 0}
+/* One column (phones, narrow windows): title, map, plots, then the controls, with the play bar
+   at the bottom. .side and .plots only group things for the two columns of wide screens. */
+main{max-width:1000px;margin:auto;padding:12px 12px 0;display:flex;flex-direction:column}
+.side,.plots{display:contents}
+#panel{order:1}
+.bar{order:2}
 h1{font-size:1.15rem;margin:0;min-width:0;overflow-wrap:anywhere}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
 .mode{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;flex:none}
@@ -29,15 +34,18 @@ button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid
 .leaflet-overlay-pane path.fade{stroke:#8f8f8f}
 .leaflet-overlay-pane path.c1{stroke:var(--c1)}.leaflet-overlay-pane path.c2{stroke:var(--c2)}
 .leaflet-overlay-pane path.c3{stroke:var(--c3)}.leaflet-overlay-pane path.c4{stroke:var(--c4)}
-.leaflet-overlay-pane path.c5{stroke:var(--c5)}
+.leaflet-overlay-pane path.c5{stroke:var(--c5)}.leaflet-overlay-pane path.c6{stroke:var(--c6)}
+.leaflet-overlay-pane path.c7{stroke:var(--c7)}.leaflet-overlay-pane path.c8{stroke:var(--c8)}
 .leaflet-overlay-pane path.dot.c1{fill:var(--c1)}.leaflet-overlay-pane path.dot.c2{fill:var(--c2)}
 .leaflet-overlay-pane path.dot.c3{fill:var(--c3)}.leaflet-overlay-pane path.dot.c4{fill:var(--c4)}
-.leaflet-overlay-pane path.dot.c5{fill:var(--c5)}
+.leaflet-overlay-pane path.dot.c5{fill:var(--c5)}.leaflet-overlay-pane path.dot.c6{fill:var(--c6)}
+.leaflet-overlay-pane path.dot.c7{fill:var(--c7)}.leaflet-overlay-pane path.dot.c8{fill:var(--c8)}
 .leaflet-overlay-pane path.dot{stroke:#fff}
 figure{margin:10px 0 0;background:var(--surface);border-radius:8px;padding:8px 0 4px}
 figcaption{display:flex;justify-content:space-between;align-items:baseline;padding:0 12px;font-size:.9rem;color:var(--ink2)}
 figcaption b{font-size:1.15rem;color:var(--ink);font-variant-numeric:tabular-nums}
-figure svg{display:block;width:100%;height:clamp(96px,14.5vh,170px);touch-action:pan-y;cursor:ew-resize}
+figure svg{display:block;width:100%;height:clamp(80px,11vh,130px);touch-action:pan-y;cursor:ew-resize}
+figure.big svg{height:clamp(160px,22vh,260px)}       /* speed and height: twice the others */
 .plot{position:relative}
 /* Layers: grid and grey lines, then coloured lines, then cursor and dots. Moving the cursor or
    changing the filter repaints only its own layer, never the long lines underneath. */
@@ -51,7 +59,6 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 .list input[type=checkbox]{width:20px;height:20px;margin:0;flex:none}
 .list .ref{display:inline-flex;gap:4px;align-items:center;margin-left:8px;min-height:0;color:var(--ink2)}
 .list .ref input{margin:0;width:16px;height:16px}
-.list li.dim .sw{opacity:.5}
 .sw{flex:none;width:18px;height:4px;border-radius:2px}
 .sw.dash{background-size:7px 4px!important;background-repeat:repeat-x!important}
 .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -80,13 +87,12 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 .leaflet-spot-pane path.spotmark{stroke:#191919}
 .leaflet-spot-pane path.spotring{stroke:#191919;fill:#191919}
 #fnone{grid-column:1/-1;margin:0;font-size:.85rem}
-/* Receiver data (UBX logs): tick boxes, one smaller chart per value, the solution filter */
-.xsel{border:0;margin:10px 0 0;padding:4px 12px 6px;background:var(--surface);border-radius:8px;min-width:0}
-.xsel legend{float:left;width:100%;padding:6px 0 0;font-size:.9rem;color:var(--ink2)}
+/* Receiver data (UBX logs): tick boxes for its plots, the solution filter */
+.xsel{border:0;border-top:1px solid var(--grid);margin:0;padding:8px 0 6px;min-width:0}
+.xsel legend{float:left;width:100%;padding:0;font-size:.9rem;color:var(--ink2);margin-bottom:2px}
 .xsel .row{clear:both;display:flex;flex-wrap:wrap;gap:0 16px}
 .xsel label{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:.9rem;cursor:pointer}
 .xsel input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--ink)}
-figure.sub svg{height:clamp(80px,11vh,130px)}
 .key{margin:2px 12px 2px;font-size:.8rem;color:var(--ink2)}
 .carr{border:0;border-top:1px solid var(--grid);margin:0;padding:8px 0 10px}
 .carr legend{float:left;width:100%;padding:0;font-size:.9rem;color:var(--ink2);margin-bottom:6px}
@@ -97,24 +103,31 @@ figure.sub svg{height:clamp(80px,11vh,130px)}
 #play:disabled,#slider:disabled{opacity:.4;cursor:default}
 #slider{width:100%;height:28px;margin:0;accent-color:var(--ink)}
 #where{font-size:.85rem;color:var(--ink2);font-variant-numeric:tabular-nums;display:flex;justify-content:space-between}
+/* Two columns on wide screens: the plots on the left; on the right the map with the controls
+   under it, kept on screen while the plots scroll. Controls that don't fit scroll on their own. */
+@media(min-width:1000px){
+  main{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 16px;padding:12px 16px 0}
+  header{grid-area:1/1}
+  .plots{display:block;grid-area:2/1}
+  .side{display:flex;flex-direction:column;grid-area:1/2/3/3;align-self:start;position:sticky;top:12px;height:calc(100vh - 24px)}
+  #map{flex:none;height:50%}
+  #panel{flex:0 1 auto;min-height:0;overflow-y:auto}
+}
 </style>
 </head>
 <body>
 <main>
 <header><h1>__TITLE__</h1>
 <div class="mode" role="group" aria-label="Horizontal axis"><button data-m="2" aria-pressed="true">Time</button><button data-m="3" aria-pressed="false">Distance</button><button data-m="7" aria-pressed="false" id="mspot" disabled title="Set a spot first">Spot</button></div></header>
+<div class="side">
 <div id="map"></div><p id="note" hidden></p><p id="empty" role="status" hidden>Tick a track to see it</p>
-<figure><figcaption><span id="ls">Speed</span><b id="vs"></b></figcaption><div class="plot"><svg id="cs" role="img" aria-label="Speed along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
-<figure id="fh"><figcaption><span>Height</span><b id="vh"></b></figcaption><div class="plot"><svg id="ch" role="img" aria-label="Height along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
-<figure id="fg" hidden><figcaption><span>Seconds lost to reference <small>(below 0 = gained)</small></span><b id="vg"></b></figcaption><div class="plot"><svg id="cg" role="img" aria-label="Seconds lost or gained against the reference pass"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
-<fieldset id="xsel" class="xsel" hidden><legend>Receiver data (UBX)</legend><div class="row" id="xboxes"></div></fieldset>
-<div id="xfigs"></div>
 <details id="panel" open><summary>Tracks, spot and filters</summary>
 <ul id="tracks" class="list"></ul>
 <ul id="passes" class="list" hidden></ul>
+<fieldset id="xsel" class="xsel" hidden><legend>Receiver data (UBX)</legend><div class="row" id="xboxes"></div></fieldset>
 <fieldset class="spot"><legend>Compare passes at a spot</legend>
 <div class="row"><button id="spick" type="button" aria-pressed="false">Set spot on map</button><button id="shere" type="button">Spot here</button><button id="sflip" type="button" disabled>Flip direction</button><button id="sclear" type="button" disabled>Clear</button></div>
-<div class="row nums"><label>Before <input id="sbefore" type="number" min="10" max="5000" step="10" value="100"> m</label><label>After <input id="safter" type="number" min="10" max="5000" step="10" value="200"> m</label><label>Radius <input id="sradius" type="number" min="3" max="200" step="1" value="20"> m</label><label>Ignore jumps over <input id="sjump" type="number" min="10" max="400" step="5" value="60"> km/h</label></div>
+<div class="row nums"><label>Before <input id="sbefore" type="number" min="10" max="5000" step="10" value="100"> m</label><label>After <input id="safter" type="number" min="10" max="5000" step="10" value="200"> m</label><label>Radius <input id="sradius" type="number" min="3" max="200" step="1" value="20"> m</label><label id="ljump">Ignore jumps over <input id="sjump" type="number" min="10" max="400" step="5" value="60"> km/h</label></div>
 <p id="sstat" role="status">Pick a spot to compare every pass through it, lined up by distance.</p>
 </fieldset>
 <fieldset class="filter"><legend>Speed filter</legend>
@@ -127,7 +140,14 @@ figure.sub svg{height:clamp(80px,11vh,130px)}
 <div class="row"><button type="button" data-c="0" aria-pressed="true">All</button><button type="button" data-c="1" aria-pressed="false">Float + fixed</button><button type="button" data-c="2" aria-pressed="false">Fixed only</button></div>
 </fieldset>
 </details>
+</div>
+<div class="plots">
+<figure class="big"><figcaption><span id="ls">Speed (km/h)</span><b id="vs"></b></figcaption><div class="plot"><svg id="cs" role="img" aria-label="Speed along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
+<figure class="big" id="fh"><figcaption><span>Height (m)</span><b id="vh"></b></figcaption><div class="plot"><svg id="ch" role="img" aria-label="Height along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
+<figure id="fg" hidden><figcaption><span>Time lost to reference (s) <small>(below 0 = gained)</small></span><b id="vg"></b></figcaption><div class="plot"><svg id="cg" role="img" aria-label="Seconds lost or gained against the reference pass"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
+<div id="xfigs"></div>
 <div class="bar"><button id="play" aria-label="Play">▶</button><input id="slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Time or distance from the start"><div id="where"><span id="wt"></span><span id="wd"></span></div></div>
+</div>
 </main>
 <script>
 // Each track: {name, points, ubx?}. Each point: [lat, lon, seconds, metres, km/h, height, segment]
@@ -140,10 +160,13 @@ figure.sub svg{height:clamp(80px,11vh,130px)}
 const TIME = 2, DIST = 3, SPOT = 7, GAP = 8;
 const XF = ['carr', 'hAcc', 'vAcc', 'sAcc', 'corrAge', 'pDOP', 'course', 'courseAcc'];
 const CARR = 9, CORR = 13, COURSE = 15;           // [9] solution: 0 no RTK, 1 float, 2 fixed
+// Colours --c1 .. --c8 in this fixed order: tracks take them in file order, passes in pass order.
+// From the ninth on they repeat, dashed.
+const look = i => ({cls: 'c' + (i % 8 + 1), color: `var(--c${i % 8 + 1})`, dash: i >= 8});
 const T = __DATA__.map((t, i) => {
   const P = t.points, n = P.length, X = t.ubx;
   if (X) P.forEach((r, j) => r.push(null, null, ...XF.map(k => X[k][j])));
-  return {name: t.name, P, last: n - 1, i, cls: 'c' + (i % 5 + 1), color: `var(--c${i % 5 + 1})`, dash: i >= 5,
+  return {name: t.name, P, last: n - 1, i, ...look(i),
     on: i < 5, ok: new Uint8Array(n).fill(1), rx: !!X, join: joins(P)};   // ok[i] = point i passes the filters
 });
 // join[i] = 1 if points i and i + 1 are in the same recording segment, so a line joins them
@@ -153,6 +176,7 @@ function joins(P) {
   return join;
 }
 const anyRx = T.some(t => t.rx);
+const anyGps = T.some(t => !t.rx);                 // a GPX or CSV track: speed from positions, which can jump
 const $ = id => document.getElementById(id);
 let mode = TIME, cur = 0, playing = false, passes = [];
 const spot = {at: null, dir: null, before: 100, after: 200, radius: 20, jump: 60, ref: null};
@@ -171,6 +195,7 @@ const DASH = '7 5';
 const SOLN = ['no RTK', 'RTK float', 'RTK fixed'];
 let rxOn = false, arrowsOn = true;     // a UBX track is shown; course arrows instead of dots
 if (T.length < 2) document.body.classList.add('single');
+if (!anyGps) $('ljump').style.display = 'none';    // only GPX and CSV positions can jump
 
 // ---- Raw speed. Speed = distance from the previous point / time since it, without smoothing.
 // A point that would mean a speed above the jump limit is a GPS jump: it is skipped and adds no
@@ -234,14 +259,14 @@ function makeLayers(t) {
   if (!map) return;
   t.ll = t.P.map(r => L.latLng(r[0], r[1]));   // made once; filter redraws reuse them
   t.keep = mapKeep(t);
-  const segs = [], dashArray = t.dash ? DASH : null, opacity = t.dim ? .5 : 1;
+  const segs = [], dashArray = t.dash ? DASH : null;
   t.ll.forEach((p, i) => { if (!i || !t.join[i - 1]) segs.push([]); if (t.keep[i]) segs.at(-1).push(p); });
   t.casing = L.polyline(segs, {color: '#fff', weight: 8, opacity: .85, interactive: false});
   t.faded = L.polyline(segs, {color: '#8f8f8f', className: 'fade', weight: 4, dashArray, interactive: false});
-  t.lit = L.polyline([], {color: '#888', className: t.cls, weight: 4, dashArray, opacity, interactive: false});
-  t.dot = L.circleMarker([t.P[0][0], t.P[0][1]], {radius: 8, className: 'dot ' + t.cls, weight: 3, fillOpacity: 1, opacity, interactive: false});
+  t.lit = L.polyline([], {color: '#888', className: t.cls, weight: 4, dashArray, interactive: false});
+  t.dot = L.circleMarker([t.P[0][0], t.P[0][1]], {radius: 8, className: 'dot ' + t.cls, weight: 3, fillOpacity: 1, interactive: false});
   // UBX tracks can show an arrow along the receiver's course instead of the dot; north is up
-  if (t.rx) t.arrow = L.marker([t.P[0][0], t.P[0][1]], {interactive: false, keyboard: false, opacity, icon: L.divIcon({className: 'arrow', iconSize: [28, 28],
+  if (t.rx) t.arrow = L.marker([t.P[0][0], t.P[0][1]], {interactive: false, keyboard: false, icon: L.divIcon({className: 'arrow', iconSize: [28, 28],
     html: `<svg viewBox="-14 -14 28 28" width="28" height="28" aria-hidden="true"><path d="M0-11 8 9 0 4.5-8 9Z" fill="${t.color}" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/></svg>`})});
   t.layer = L.layerGroup([t.casing, t.faded, t.lit, t.rx && arrowsOn ? t.arrow : t.dot]);
 }
@@ -301,28 +326,30 @@ for (const t of T) listRow(t, $('tracks'), ticked);
 
 // ---- Charts: the lines are drawn in draw() and refilter(); go() only moves cursor, dots and numbers
 const PAD = {l: 44, r: 14, t: 12, b: 22};
-// Receiver values of UBX tracks, one smaller chart each below the others. Each can be unticked.
-// min = smallest y-axis span, so a steady value doesn't fill the chart with noise.
+// Receiver values of UBX tracks, one smaller chart each below the others. Each can be unticked:
+// name is its tick box, title its heading. min = smallest y-axis span, so a steady value doesn't
+// fill the chart with noise.
 const XCHARTS = [
-  {k: 10, name: 'Horizontal accuracy', unit: ' m', d: 3, min: .01},
-  {k: 11, name: 'Vertical accuracy', unit: ' m', d: 3, min: .01},
-  {k: 12, name: 'Speed accuracy', unit: ' km/h', d: 2, min: .1},
-  {k: CORR, name: 'Last correction age (code)', unit: '', d: 0, min: 1, int: true,
+  {k: CARR, name: 'RTK solution', title: '0 - None, 1 - Float, 2 - Fixed', unit: '', d: 0, min: 2, int: true},
+  {k: 10, name: 'Horizontal accuracy', title: 'Horizontal accuracy (m)', unit: ' m', d: 3, min: .01},
+  {k: 11, name: 'Vertical accuracy', title: 'Vertical accuracy (m)', unit: ' m', d: 3, min: .01},
+  {k: 12, name: 'Speed accuracy', title: 'Speed accuracy (km/h)', unit: ' km/h', d: 2, min: .1},
+  {k: CORR, name: 'Last correction age', title: 'Last correction age (code)', unit: '', d: 0, min: 1, int: true,
     key: 'Codes: 0 none · 1 under 1 s · 2 1–2 s · 3 2–5 s · 4 5–10 s · 5 10–15 s · 6 15–20 s · 7 20–30 s · 8 30–45 s · 9 45–60 s · 10 60–90 s · 11 90–120 s · 12 and above: 120 s or more'},
-  {k: 14, name: 'pDOP', unit: '', d: 2, min: .1, zero: false},
-  {k: COURSE, name: 'Course', unit: '°', d: 1, wrap: true},
-  {k: 16, name: 'Course accuracy', unit: '°', d: 1, min: 1}];
+  {k: 14, name: 'pDOP', title: 'pDOP', unit: '', d: 2, min: .1, zero: false},
+  {k: COURSE, name: 'Course', title: 'Course (°)', unit: '°', d: 1, wrap: true},
+  {k: 16, name: 'Course accuracy', title: 'Course accuracy (°)', unit: '°', d: 1, min: 1}];
 if (anyRx) {
   for (const c of XCHARTS) {
     const fig = document.createElement('figure');
-    fig.className = 'sub'; fig.hidden = true;
+    fig.hidden = true;
     fig.innerHTML = '<figcaption><span></span><b></b></figcaption><div class="plot"><svg role="img"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div>';
-    fig.querySelector('span').textContent = c.name;
+    fig.querySelector('span').textContent = c.title;
     fig.querySelector('svg').setAttribute('aria-label', c.name + ' along the tracks');
     if (c.key) { const p = document.createElement('p'); p.className = 'key'; p.textContent = c.key; fig.append(p); }
     $('xfigs').append(fig);
     Object.assign(c, {svg: fig.querySelector('svg'), b: fig.querySelector('b'), rx: true, zero: c.zero !== false,
-      val: v => v.toFixed(c.d) + c.unit, box: tickBox(c.name.replace(' (code)', ''), () => refresh(cur))});
+      val: v => v.toFixed(c.d) + c.unit, box: tickBox(c.name, () => refresh(cur))});
   }
   tickBox('Course arrow on the map', e => setArrows(e.target.checked));
   $('fcarr').hidden = false;
@@ -412,7 +439,7 @@ function draw() {
   const s0 = start(), total = end(), on = shown();
   rxOn = on.some(t => t.rx); xAt = new Map();
   $('xsel').hidden = !rxOn;
-  $('ls').textContent = mode === SPOT ? 'Speed (raw)' : 'Speed';
+  $('ls').textContent = mode === SPOT && anyGps ? 'Speed, raw (km/h)' : 'Speed (km/h)';
   for (const c of charts) {
     c.fig.hidden = !active(c);
     if (c.fig.hidden) continue;
@@ -451,14 +478,14 @@ function draw() {
       c.at.set(t, a); placeY(c, t);
     }
     for (const t of [...on].reverse()) {       // first item on top
-      const dash = t.dash ? {'stroke-dasharray': DASH10} : {}, dim = t.dim ? {'stroke-opacity': .5} : {};
+      const dash = t.dash ? {'stroke-dasharray': DASH10} : {};
       fadeG.append(el('path', {d: pathD(c, t, t.join), ...dash}));
-      const p = el('path', {stroke: t.color, ...dash, ...dim}); litG.append(p); c.lines.set(t, p);
+      const p = el('path', {stroke: t.color, ...dash}); litG.append(p); c.lines.set(t, p);
     }
     c.cur = el('line', {y1: PAD.t, y2: h - PAD.b, stroke: 'var(--ink)'});
     c.dots = new Map();
     const dotG = el('g', {stroke: 'var(--surface)', 'stroke-width': 2});
-    for (const t of [...on].reverse()) { const d = el('circle', {r: 5.5, fill: t.color, 'fill-opacity': t.dim ? .6 : 1}); dotG.append(d); c.dots.set(t, d); }
+    for (const t of [...on].reverse()) { const d = el('circle', {r: 5.5, fill: t.color}); dotG.append(d); c.dots.set(t, d); }
     c.svg.append(fadeG);
     c.svg.nextElementSibling.replaceChildren(litG);
     c.over = c.svg.parentNode.lastElementChild; c.over.replaceChildren(c.cur, dotG);
@@ -591,8 +618,8 @@ function findPasses() {
       }
       if (rows.length < 2) return;
       const last = rows.length - 1, full = rows[0][SPOT] <= -spot.before + .01 && rows[last][SPOT] >= spot.after - .01;
-      const p = {pass: true, track: t, name: `${t.name} · pass ${n + 1}`, P: rows, last, i: t.i, cls: t.cls, color: t.color, dash: t.dash,
-        tc: f.tc, full, through: rows[last][2] - rows[0][2], ok: new Uint8Array(rows.length).fill(1), on: false, dim: false,
+      const p = {pass: true, track: t, name: `${t.name} · pass ${n + 1}`, P: rows, last, i: t.i, ...look(list.length),
+        tc: f.tc, full, through: rows[last][2] - rows[0][2], ok: new Uint8Array(rows.length).fill(1), on: false,
         rx: t.rx, join: joins(rows)};
       p.atSpot = atBy(p, SPOT, 0)[4];
       list.push(p);
@@ -624,11 +651,11 @@ function rebuildPasses(enter) {
   passes = list;
   // Tick every pass where the ride is moving through the spot: every lap, also one cut short
   // because the ride ends inside the window. Standing or creeping past it (under 5 km/h, as when
-  // stopping at the end) stays unticked. Each ride's quickest pass is solid, the others lighter.
+  // stopping at the end) stays unticked; if no pass moves, the ride's quickest one is ticked.
   for (const t of T) {
     const mine = passes.filter(p => p.track === t), moving = mine.filter(p => p.atSpot >= 5);
     const best = [...mine.filter(p => p.full)].sort((a, b) => a.through - b.through)[0] || moving[0] || mine[0];
-    for (const p of mine) { p.on = moving.length ? p.atSpot >= 5 : p === best; p.dim = p !== best; }
+    for (const p of mine) p.on = moving.length ? p.atSpot >= 5 : p === best;
   }
   spot.ref = passes.filter(p => p.full).sort((a, b) => a.through - b.through)[0] || passes[0] || null;
   passes.forEach(makeLayers);
@@ -647,8 +674,7 @@ function rebuildPasses(enter) {
 function renderPasses() {
   $('passes').replaceChildren();
   for (const p of passes) {
-    const li = listRow(p, $('passes'), ticked);
-    li.classList.toggle('dim', p.dim);
+    listRow(p, $('passes'), ticked);
     const info = document.createElement('span');
     info.textContent = `${p.full ? secs(p.through) + ' through the window' : 'partial'} · ${p.atSpot.toFixed(1)} km/h at the spot`;
     const ref = document.createElement('label'), radio = document.createElement('input');
