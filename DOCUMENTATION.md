@@ -34,7 +34,7 @@ not repeated here.
 | `presets.json` | Optional `{name: link}`; each name becomes `site/<name>/index.html`, a redirect to `../#…` |
 | `data/` | Real recordings, `*.ubx`, tracked and published. Filenames are `area_base_rider_date` with riders as letters, never names. Tests never use it |
 | `site/` | Build output (gitignored) |
-| `.gitignore` | Keeps `site/`, `__pycache__/`, `HANDOVER.md` and `TASK.md` out of git |
+| `.gitignore` | Keeps `site/` and `__pycache__/` out of git |
 | `gps-viewer-demo.html` | Old standalone prototype with one embedded simulated track; not built or referenced. Leave it alone unless asked |
 | `LICENSE` | MIT |
 
