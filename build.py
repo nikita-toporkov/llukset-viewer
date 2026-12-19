@@ -5,6 +5,9 @@
   python build.py a.gpx b.ubx           uses these files, in this order (GPX and CSV only this way)
   python build.py --trim 300            cuts 300 m off both ends of each track
 
+If presets.json exists ({"preset1": "<a link copied from the page, or just its #... part>"}),
+each name also gets a short address, site/preset1/, that opens the page with those settings.
+
 Each file is one trip. CSV needs columns for latitude, longitude, time and height.
 A .ubx file is a u-blox receiver log: its NAV-PVT messages are used at the full recorded rate,
 with the receiver's own speed and accuracy values.
@@ -17,6 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
+PRESETS = HERE / "presets.json"
 COLUMNS = {
     "lat": ("lat", "latitude"),
     "lon": ("lon", "lng", "long", "longitude"),
@@ -176,7 +180,8 @@ def metres(a, b):
 
 
 def analyse(segments, window, trim):
-    """Rows of [lat, lon, seconds, metres, km/h, height, segment number].
+    """Rows of [lat, lon, seconds, metres, km/h, height, segment number], and the clock time of
+    the first row (Unix seconds, UTC): the seconds in the rows count from there.
 
     Points from a receiver log (UBX) bring their own speed, which is kept as it is, and their
     receiver values, which become an 8th item of the row. Their rows keep finer rounding:
@@ -214,7 +219,7 @@ def analyse(segments, window, trim):
     t0, d0 = rows[0][2], rows[0][3]
     deg, sec, dist_m, height_m = (7, 3, 2, 3) if len(rows[0]) > 7 else (6, 1, 1, 1)   # decimals
     return [[round(r[0], deg), round(r[1], deg), round(r[2] - t0, sec), round(r[3] - d0, dist_m),
-             round(r[4], 2), None if r[5] is None else round(r[5], height_m), *r[6:]] for r in rows]
+             round(r[4], 2), None if r[5] is None else round(r[5], height_m), *r[6:]] for r in rows], round(t0, 3)
 
 
 def thin(rows, max_points):
@@ -224,18 +229,20 @@ def thin(rows, max_points):
 
 
 def load_track(path, smooth, trim, max_points):
-    """One file -> {"name": ..., "points": [...]}. Raises TrackError naming the file.
+    """One file -> {"name": ..., "start": ..., "points": [...]}. Raises TrackError naming the file.
 
-    A receiver log (UBX) keeps every point and adds "ubx": {field: [one value per point]}."""
+    "start" is the clock time of the first point, in Unix seconds (UTC); the timeline at the top
+    of the page lines the tracks up by it. A receiver log (UBX) keeps every point and adds
+    "ubx": {field: [one value per point]}."""
     read = READERS.get(path.suffix.lower(), read_csv)
     try:
-        rows = analyse(read(path), smooth, trim)
+        rows, start = analyse(read(path), smooth, trim)
     except (OSError, ValueError, TypeError, KeyError, struct.error, csv.Error, ET.ParseError,
             TrackError) as e:
         raise TrackError(f"Could not read {path.name}: {e}") from e
     if len(rows[0]) == 7:
-        return {"name": path.stem, "points": thin(rows, max_points)}
-    return {"name": path.stem, "points": [r[:7] for r in rows],
+        return {"name": path.stem, "start": start, "points": thin(rows, max_points)}
+    return {"name": path.stem, "start": start, "points": [r[:7] for r in rows],
             "ubx": {k: [r[7][j] for r in rows] for j, k in enumerate(UBX_FIELDS)}}
 
 
@@ -268,6 +275,35 @@ def render(template, title, tracks):
     return re.sub("__TITLE__|__DATA__", lambda m: esc if m[0] == "__TITLE__" else data, template)
 
 
+def read_presets(path):
+    """presets.json: {name: link}. Returns [(name, "#...")]; only the link's #... part is kept."""
+    if not path.exists():
+        return []
+    try:
+        presets = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise TrackError(f"Could not read {path.name}: {e}") from None
+    if not isinstance(presets, dict):
+        raise TrackError(f"{path.name} must be an object: {{\"preset1\": \"#spot=...\"}}")
+    out = []
+    for name, link in presets.items():
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+            raise TrackError(f"{path.name}: preset name {name!r} may use only letters, digits, - and _")
+        if not isinstance(link, str) or "#" not in link:
+            raise TrackError(f"{path.name}: preset {name!r} needs a link with a #... part")
+        out.append((name, "#" + link.split("#", 1)[1]))
+    return out
+
+
+def preset_page(hash_):
+    """A tiny page in site/<name>/ that opens ../ with the preset's settings."""
+    target = "../" + hash_
+    href = target.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+    js = json.dumps(target).replace("<", "\\u003c")
+    return ('<!DOCTYPE html>\n<meta charset="utf-8">\n<title>GPS tracks</title>\n'
+            f'<script>location.replace({js})</script>\n<a href="{href}">Open the tracks</a>\n')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -284,6 +320,7 @@ def main(argv=None):
     try:
         files, other = find_tracks(args.tracks)
         tracks = [load_track(p, args.smooth, args.trim, args.max_points) for p in files]
+        presets = read_presets(PRESETS)
     except TrackError as e:
         sys.exit(str(e))
 
@@ -291,6 +328,11 @@ def main(argv=None):
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(html, encoding="utf-8")
     print(f"{args.out}: {len(tracks)} track{'s' * (len(tracks) != 1)}")
+    for name, hash_ in presets:
+        page = args.out.parent / name / "index.html"
+        page.parent.mkdir(exist_ok=True)
+        page.write_text(preset_page(hash_), encoding="utf-8")
+        print(f"  preset {name}/ -> {hash_}")
     for t in tracks:
         p = t["points"][-1]
         print(f"  {t['name']}: {len(t['points'])} points, {p[3] / 1000:.1f} km, {p[2] / 60:.0f} min")

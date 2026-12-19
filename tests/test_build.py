@@ -97,8 +97,10 @@ class Folder(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)
+        self._presets, build.PRESETS = build.PRESETS, self.dir / "presets.json"   # none unless a test writes one
 
     def tearDown(self):
+        build.PRESETS = self._presets
         self._tmp.cleanup()
 
     def build(self, *args):
@@ -432,6 +434,32 @@ class UbxLogs(Folder):
         self.assertIn("u-blox 8", msg)
 
 
+class StartTime(Folder):
+    """Each track says when its first point was recorded, so the page can line tracks up by the
+    clock: the timeline at the top."""
+
+    def test_every_kind_of_file_has_its_clock_start(self):
+        tracks, _ = self.build(gpx(self.dir / "a.gpx", simulate(20, start=START + timedelta(minutes=5))),
+                               ubx(self.dir / "b.ubx", ubx_ride(50, start=UBX_START + timedelta(seconds=.3))),
+                               csv_semicolons(self.dir / "c.csv", simulate(20)))
+        expected = [START + timedelta(minutes=5), UBX_START + timedelta(seconds=.3), START]
+        for t, when in zip(tracks, expected):
+            self.assertAlmostEqual(t["start"], when.timestamp(), places=3,
+                                   msg=f"{t['name']} (a CSV time without a zone counts as UTC)")
+
+    def test_seconds_count_from_the_start(self):
+        tracks, _ = self.build(gpx(self.dir / "late.gpx", simulate(20, dt=2.0)))
+        t = tracks[0]
+        self.assertEqual(t["points"][0][2], 0)
+        self.assertEqual(t["start"] + t["points"][-1][2], (START + timedelta(seconds=38)).timestamp())
+
+    def test_trim_moves_the_start_to_the_first_kept_point(self):
+        frames = ubx_ride(400, hz=10, speed=5.0)               # 0.5 m apart
+        tracks, _ = self.build(ubx(self.dir / "trim.ubx", frames), "--trim", "50.25")
+        self.assertAlmostEqual(tracks[0]["start"], (UBX_START + timedelta(seconds=10.1)).timestamp(), places=3,
+                               msg="point number 101, 10.1 s into the log, is the first one kept")
+
+
 class Names(Folder):
     def test_ampersand_in_filename(self):
         tracks, html = self.build(gpx(self.dir / "Run & ride.gpx", simulate(10)))
@@ -441,7 +469,7 @@ class Names(Folder):
         # Windows can't store "<" or ">" in a filename, so build the page from a track whose
         # name has them, as a file on Linux or macOS would produce.
         name = 'evil</script><script>alert(1)</script> & "co"'
-        rows = build.analyse([[(a, b, t.timestamp(), e) for a, b, t, e in simulate(10)]], 20, 0)
+        rows, _ = build.analyse([[(a, b, t.timestamp(), e) for a, b, t, e in simulate(10)]], 20, 0)
         html = build.render("<title>__TITLE__</title><script>const T = __DATA__.map(x => x);</script>",
                             "T", [{"name": name, "points": rows}])
         script = html.split("<script>", 1)[1].rsplit("</script>", 1)[0]
@@ -459,9 +487,64 @@ class Names(Folder):
     def test_template_has_placeholders(self):
         template = (build.HERE / "template.html").read_text(encoding="utf-8")
         self.assertEqual(template.count("__DATA__"), 1)
-        self.assertGreaterEqual(template.count("__TITLE__"), 2)
+        self.assertEqual(template.count("__TITLE__"), 1)    # the browser tab's title; the page shows none
+        self.assertIn("<title>__TITLE__</title>", template)
         self.assertIn("textContent = t.name", template)
         self.assertNotIn("innerHTML = t.name", template)
+
+    def test_template_help_goes_through_the_hints(self):
+        template = (build.HERE / "template.html").read_text(encoding="utf-8")
+        # Hover help is in the hint box, which the Hints box turns off: no control may carry the
+        # browser's own tooltip as well, or it would still show (and show twice with hints on).
+        self.assertNotRegex(template, r'\stitle=["\']')
+        self.assertNotIn(".title =", template)
+        self.assertIn('<div id="tip" role="tooltip" hidden></div>', template)
+        self.assertIn('id="hints" checked', template)
+        self.assertIn("e.textContent = s", template)    # hint text goes in as text: names come from filenames
+
+    def test_template_texts_are_in_the_language_table(self):
+        template = (build.HERE / "template.html").read_text(encoding="utf-8")
+        a = template.index("const TX = {")
+        table = template[a:template.index("\n};", a)]
+        keys = set(re.findall(r"(?m)(?:^\s+|,\s)([A-Za-z]\w*): \[", table))
+        english = {k: v.replace("\\'", "'") for k, v in re.findall(r"\b(\w+): \['((?:[^'\\]|\\.)*)', '", table)}
+        self.assertGreater(len(keys), 100)
+        # The page's own elements: each names its text, and holds the English until the script runs
+        named = re.findall(r'data-tx="(\w+)"[^>]*>([^<]*)<', template)
+        self.assertGreater(len(named), 15)
+        for key, text in named:
+            self.assertEqual(text, english.get(key), key)
+        labels = re.findall(r'aria-label="([^"]*)"[^>]*?data-tx-aria="(\w+)"', template)
+        self.assertEqual(len(labels), template.count("data-tx-aria="))
+        for text, key in labels:
+            self.assertEqual(text, english.get(key), key)
+        # and every text the script asks for by name
+        for key in re.findall(r"\btx\('(\w+)'", template):
+            self.assertIn(key, keys)
+
+
+
+class Presets(Folder):
+    def test_each_preset_gets_a_page_that_opens_its_link(self):
+        (self.dir / "presets.json").write_text(json.dumps({
+            "preset1": "http://localhost:8000/#spot=60.1,24.9,90,10,70,0.5,60&use=a%2Cb&pass=a%2Cb:2",
+            "only-files": "#use=x"}), encoding="utf-8")
+        self.build(gpx(self.dir / "a,b.gpx", simulate(50)))
+        page = (self.dir / "site" / "preset1" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('location.replace("../#spot=60.1,24.9,90,10,70,0.5,60&use=a%2Cb&pass=a%2Cb:2")', page)
+        self.assertIn('href="../#spot=60.1,24.9,90,10,70,0.5,60&amp;use=a%2Cb&amp;pass=a%2Cb:2"', page)
+        self.assertTrue((self.dir / "site" / "only-files" / "index.html").exists())
+
+    def test_no_presets_file_no_pages(self):
+        self.build(gpx(self.dir / "a.gpx", simulate(50)))
+        self.assertEqual([p.name for p in (self.dir / "site").iterdir()], ["index.html"])
+
+    def test_bad_presets_stop_the_build(self):
+        track = gpx(self.dir / "a.gpx", simulate(50))
+        for bad, why in [("{", "Could not read"), ('["#use=a"]', "must be an object"),
+                         ('{"../x": "#use=a"}', "may use only"), ('{"p": "use=a"}', "needs a link")]:
+            (self.dir / "presets.json").write_text(bad, encoding="utf-8")
+            self.assertIn(why, self.build_fails(track))
 
 
 if __name__ == "__main__":

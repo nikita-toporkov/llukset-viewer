@@ -20,11 +20,9 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      # The public page shows the GPX rides. UBX receiver logs stay on the owner's computer
-      # (.gitignore). LC_ALL=C lists the files in plain name order, as build.py sorts data/.
-      - run: |
-          export LC_ALL=C
-          python build.py data/*.gpx --title "Bike tests on a sunny May day"
+      # The public page shows the UBX rides in data/ (build.py's default, in name order), and
+      # presets.json adds a short address for each preset.
+      - run: python build.py --title "Ride comparisons"
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
