@@ -102,6 +102,7 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 .xsel legend{float:left;padding:0;margin-right:12px;font-size:.8rem;line-height:24px;color:var(--ink2)}
 .xsel .row{display:flex;flex-wrap:wrap;gap:0 14px}
 .xsel label{display:inline-flex;align-items:center;gap:5px;min-height:24px;font-size:.8rem;cursor:pointer;white-space:nowrap}
+.xsel label[hidden]{display:none}
 .xsel input{width:15px;height:15px;margin:0;flex:none;accent-color:var(--ink)}
 @container (max-width:599px){.xsel{order:1;flex-basis:100%}}
 .key{margin:2px 12px 2px;font-size:.8rem;color:var(--ink2)}
@@ -360,6 +361,8 @@ const TX = {
   fileIn: ['This file is in use. Untick to leave it out of everything but the timeline: the track list, the map, the charts, the Time axis and the passes. Its line stays here, grey, so you can tick it back.',
            'Tiedosto on käytössä. Poista valinta, niin se jätetään pois kaikesta paitsi aikajanalta: jälkiluettelosta, kartalta, kaavioista, Aika-akselilta ja ohituksista. Sen viiva jää tähän harmaana, joten voit valita sen takaisin.'],
   fileOut: ['This file is left out of the page. Tick to take it back as it was.', 'Tiedosto on jätetty pois sivulta. Valitse se, niin se palaa ennalleen.'],
+  gapTick: ['Seconds each pass loses (above 0) or gains (below 0) on the reference, counted from the spot. Tick to show the chart under RTK solution; untick to hide it.',
+    'Sekunnit, jotka kukin ohitus häviää (yli 0) tai voittaa (alle 0) vertailuun nähden kohdasta laskien. Valitse, niin kaavio näkyy RTK solution -kaavion alla; poista valinta, niin se piiloutuu.'],
   chartOf: [n => `${n} chart`, n => `${n} -kaavio`],
   chartTick: [' Tick to show its chart below the speed and height charts; untick to hide it.', ' Valitse, niin sen kaavio näkyy nopeus- ja korkeuskaavioiden alla; poista valinta, niin se piiloutuu.'],
   aboutCarr: ['The receiver\'s RTK solution at each point: 0 none, 1 float, 2 fixed.', 'Vastaanottimen RTK-ratkaisu kussakin pisteessä: 0 ei ratkaisua, 1 float, 2 fixed.'],
@@ -437,6 +440,7 @@ setAxis();
 let mode = TIME, cur = 0, playing = false, passes = [];
 const spot = {at: null, dir: null, before: 10, after: 70, radius: .5, jump: 60, ref: null};
 let hashSaved = '';                    // the #spot=… this page wrote itself
+let ticksWanted = null;                // Set of 'file:pass number' from a link: the passes to tick
 let refWanted = null;                  // {track, tc}: Spot here keeps this ride as the reference
 let refChoice = null;                  // {track, tc}: the reference chosen at this spot
 let otherWay = 0;                      // passes through the spot going against the arrow
@@ -651,6 +655,13 @@ function tickBox(text, onChange, help) {          // text: the receiver's own na
   hint(lab, help);
   return box;
 }
+// Time lost to reference can be unticked too (Spot mode only, so its tick shows only there). Its
+// tick sits after RTK solution's, and its chart right under RTK solution's. Unlike the receiver's
+// names it is in the page's language.
+const gapBox = tickBox('', () => refresh(cur), () => ({h: tx('chartOf', tx('gapTitle')), b: tx('gapTick')}));
+const gapLab = gapBox.parentNode, gapName = document.createElement('span');
+gapName.dataset.tx = 'gapTitle'; gapName.textContent = tx('gapTitle'); gapLab.append(gapName);
+if (anyRx) { $('xboxes').firstChild.after(gapLab); $('xfigs').firstChild.after($('fg')); }
 // mid0: the axis always holds 0, and its 0 line is darker (above and below 0 mean opposite things)
 const charts = [
   {svg: $('cs'), k: 4, zero: true, b: $('vs'), val: v => num(v, 1) + ' km/h'},
@@ -725,12 +736,15 @@ function placeX(t, x, w) {
   for (let i = 0; i < n; i++) { const v = x(t.P[i][mode]); xs[i] = Math.round(v * 10); col[i] = Math.floor(v * k); }
   return {xs, col, w};
 }
-const active = c => c.spotOnly ? mode === SPOT && passes.length > 0 : !c.rx || (rxOn && c.box.checked);
+const active = c => c.spotOnly ? mode === SPOT && passes.length > 0 && gapBox.checked : !c.rx || (rxOn && c.box.checked);
 let xAt = new Map();                   // item -> its x positions and pixel columns, for this draw()
 function draw() {
   const s0 = start(), total = end(), on = shown();
   rxOn = on.some(t => t.rx); xAt = new Map();
-  $('xsel').hidden = !rxOn;
+  const gapOk = mode === SPOT && passes.length > 0;
+  gapLab.hidden = !gapOk;
+  for (const l of $('xboxes').children) if (l !== gapLab) l.hidden = !rxOn;
+  $('xsel').hidden = !rxOn && !gapOk;
   $('ls').textContent = tx(mode === SPOT && anyGps ? 'speedRaw' : 'speed');
   for (const c of charts) {
     c.fig.hidden = !active(c);
@@ -948,6 +962,9 @@ function tlDraw() {
     top.append(g); tl.marks.set(t, g);
   }
 }
+// A click on a pass window ticks or unticks it; a second click on it within 400 ms (a double click)
+// ticks only that pass. Done by hand, as each click redraws the windows, so dblclick can't be trusted.
+let winClick = {p: null, at: 0};
 function tlPasses(win) {
   const rows = new Map();
   for (const p of passes) {
@@ -957,7 +974,13 @@ function tlPasses(win) {
     const g = el('g', {class: 'pw' + (p.on ? '' : ' off')}), tip = el('title');
     tip.textContent = `${p.name} · ${hm(at, true)}`;
     g.append(tip, el('rect', {class: 'win', x: x0, y: top, width: x1 - x0, height: TL.band, rx: 1.5, fill: p.color, stroke: p.color, ...(p.dash ? {'stroke-dasharray': '3 2'} : {})}));
-    g.addEventListener('click', () => { p.on = !p.on; p.box.checked = p.on; ticked(); });
+    g.addEventListener('click', () => {
+      const now = performance.now(), dbl = winClick.p === p && now - winClick.at < 400;
+      winClick = dbl ? {p: null, at: 0} : {p, at: now};
+      if (dbl) for (const q of passes) { q.on = q === p; q.box.checked = q.on; }
+      else { p.on = !p.on; p.box.checked = p.on; }
+      ticked(); saveHash();
+    });
     g.addEventListener('pointerenter', () => { g.classList.add('hot'); p.li.classList.add('hot'); });
     g.addEventListener('pointerleave', () => { g.classList.remove('hot'); p.li.classList.remove('hot'); });
     win.append(g);
@@ -1020,7 +1043,7 @@ function useFile(t, on) {
   fitControls();
   if (moment !== null) cur = clkOf(moment);
   if (spot.at) rebuildPasses(false, true);
-  else refresh(cur);
+  else { refresh(cur); saveHash(); }
 }
 if (tl.on) {
   const base = $('tlbase'), moment = e => tlT(e.clientX - base.getBoundingClientRect().left);
@@ -1208,6 +1231,7 @@ function rebuildPasses(enter, keep) {
     for (const p of mine) p.on = moving.length ? p.atSpot >= 5 : p === best;
   }
   for (const p of passes) { const on = passTicks.get(p.i + ':' + p.tc); if (on !== undefined) p.on = on; }
+  if (ticksWanted) { for (const p of passes) p.on = ticksWanted.has(p.track.name + ':' + p.n); ticksWanted = null; }
   spot.ref = passes.filter(p => p.full).sort((a, b) => a.through - b.through)[0] || passes[0] || null;
   // Spot here along the reference: that ride's pass through the new spot is the reference. keep:
   // the reference chosen at this spot, while its file is in use.
@@ -1230,7 +1254,7 @@ function rebuildPasses(enter, keep) {
 function renderPasses() {
   $('passes').replaceChildren();
   for (const p of passes) {
-    listRow(p, $('passes'), ticked);
+    listRow(p, $('passes'), () => { ticked(); saveHash(); });
     const info = document.createElement('span');
     info.textContent = `${p.full ? tx('throughWindow', secs(p.through)) : tx('partial')} · ${tx('speedAtSpot', num(p.atSpot, 1))}`;
     const ref = document.createElement('label'), radio = document.createElement('input');
@@ -1257,10 +1281,20 @@ function drawSpotMark() {
   L.polyline(arrow, {renderer: dir, color: '#fff', weight: 7, opacity: .95, interactive: false}).addTo(spotLayer);
   L.polyline(arrow, {renderer: dir, className: 'spotmark', weight: 3.5, interactive: false}).addTo(spotLayer);
 }
+// The link says what the page opens with, joined by '&':
+//   spot=lat,lon,bearing,before,after,radius,jump  the spot and its settings
+//   use=name,name                                  the files ticked on the timeline (only when some are left out)
+//   pass=name:3,name:1                             the ticked passes, as file and pass number (only with a spot)
+// Names go through encodeURIComponent, so a ',' or ':' in a filename can't break the lists.
 function saveHash() {
-  if (!spot.at) { history.replaceState(null, '', location.pathname + location.search); hashSaved = ''; return; }
-  const deg = spot.dir ? Math.round(Math.atan2(spot.dir[0], spot.dir[1]) / rad) : '';
-  history.replaceState(null, '', `#spot=${spot.at.lat.toFixed(6)},${spot.at.lng.toFixed(6)},${deg},${spot.before},${spot.after},${spot.radius},${spot.jump}`);
+  const parts = [], enc = encodeURIComponent;
+  if (spot.at) {
+    const deg = spot.dir ? Math.round(Math.atan2(spot.dir[0], spot.dir[1]) / rad) : '';
+    parts.push(`spot=${spot.at.lat.toFixed(6)},${spot.at.lng.toFixed(6)},${deg},${spot.before},${spot.after},${spot.radius},${spot.jump}`);
+  }
+  if (T.some(t => !t.use)) parts.push('use=' + used().map(t => enc(t.name)).join(','));
+  if (spot.at) parts.push('pass=' + passes.filter(p => p.on).map(p => enc(p.track.name) + ':' + p.n).join(','));
+  history.replaceState(null, '', parts.length ? '#' + parts.join('&') : location.pathname + location.search);
   hashSaved = location.hash;
 }
 function pickMode(on) {
@@ -1294,7 +1328,7 @@ for (const [id, key, lo, hi] of [['sbefore', 'before', .01, 5000], ['safter', 'a
     const v = Math.min(hi, Math.max(lo, Math.round((isFinite(typed) ? typed : spot[key]) * 100) / 100));
     $(id).value = spot[key] = v;
     if (key === 'jump') T.forEach(cleanTrack);
-    if (spot.at) rebuildPasses(false);
+    if (spot.at) rebuildPasses(false, true);       // the same spot: the passes keep their ticks
   });
 }
 
@@ -1512,6 +1546,7 @@ addEventListener('blur', hideTip);
 // the ticks and the slider's place stay as they were.
 function applyLang() {                 // the page's fixed texts: data-tx, data-tx-aria
   document.documentElement.lang = LANG;
+  gapLab.lang = LANG;                  // inside the receiver's English-only fieldset
   for (const e of document.querySelectorAll('[data-tx]')) e.textContent = tx(e.dataset.tx);
   for (const e of document.querySelectorAll('[data-tx-aria]')) e.setAttribute('aria-label', tx(e.dataset.txAria));
   for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed', b.dataset.l === LANG);
@@ -1537,11 +1572,25 @@ document.querySelectorAll('.lang button').forEach(b => {
 });
 applyLang();
 ticked();
-// A link ending in #spot=lat,lon,bearing,before,after,radius,jump opens straight on that spot
+// A link (see saveHash) opens straight on its files, spot and ticked passes. What it leaves out
+// goes back to the default: every file in use, no spot, the default pass ticks.
 function openHash(fit) {
   if (location.hash === hashSaved) return;       // our own replaceState, not a new link
-  const m = /^#spot=(-?[\d.]+),(-?[\d.]+),(-?\d*),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+)$/.exec(location.hash);
-  if (!m) return;
+  const q = new Map(), names = s => s ? s.split(',').map(x => { try { return decodeURIComponent(x); } catch { return ''; } }) : [];
+  for (const part of location.hash.slice(1).split('&')) { const k = part.indexOf('='); if (k > 0) q.set(part.slice(0, k), part.slice(k + 1)); }
+  let want = q.has('use') ? new Set(names(q.get('use'))) : null;
+  if (want && !T.some(t => want.has(t.name))) want = null;      // names of none of these files: ignore
+  if (tl.on) for (const t of T) {
+    const on = !want || want.has(t.name);
+    if (t.use !== on) { t.useBox.checked = on; useFile(t, on); }
+  }
+  const m = /^(-?[\d.]+),(-?[\d.]+),(-?\d*),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?),(\d+(?:\.\d+)?)$/.exec(q.get('spot') || '');
+  if (!m) {
+    if (spot.at) { spot.at = spot.dir = null; rebuildPasses(false); }
+    else saveHash();
+    return;
+  }
+  ticksWanted = q.has('pass') ? new Set(names(q.get('pass'))) : null;
   const [lat, lng, deg, before, after, radius, jump] = m.slice(1).map(Number);
   if (!isFinite(lat) || !isFinite(lng)) return;
   const lim = (v, lo, hi) => Math.min(hi, Math.max(lo, v));

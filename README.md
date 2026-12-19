@@ -123,7 +123,8 @@ detailed chart.
   the click goes to the nearest file in use on that row, or does nothing if there is none.
 - **Spot mode:** each pass's window is a box in its colour on its recording's row, with the
   pass number ("pass 2" is 2) above it, or low inside it when the place above is taken. A filled
-  box is a ticked pass. Click a box to tick or untick its pass; hover it to see the pass's name
+  box is a ticked pass. Click a box to tick or untick its pass; double-click it to tick only
+  that pass and untick all the others; hover it to see the pass's name
   and when it went through the spot, and to highlight it in the pass list. Clicking outside the
   boxes does nothing in Spot mode.
 
@@ -193,6 +194,8 @@ What you see:
   against the reference pass, counted from the spot. After the spot it is the time lost since
   the spot; before the spot, the time lost between that point and the spot. Every line goes
   through 0 at the spot, so waiting at a start before the spot doesn't count after it. Choose the reference with the "reference" button in the pass list.
+  With UBX tracks the chart sits right under the RTK solution chart. Untick "Time lost to
+  reference" in the chart ticks at the top (shown in Spot mode) to hide it.
 - Every pass that moves through the spot (5 km/h or more) is ticked at the start; slower ones
   can be ticked too. "Partial" means the ride started or ended inside the window.
 - Each pass has its own colour, the same on the map, in the charts and in the list. From the
@@ -212,7 +215,21 @@ and **Radius** is how close a ride must come to the spot to count (0.5 m at firs
 step 0.05 m). All three go down to 0.01 m; a small window shows its distances with more decimals. **Ignore jumps over** skips GPS points that would mean an impossible
 speed, such as 30 m in one second (GPX and CSV tracks only).
 
-The page address remembers the spot (`…#spot=…`), so you can send a link that opens on it.
+The page address remembers the spot, which files are ticked on the timeline and which passes
+are ticked (`…#spot=…&use=…&pass=…`), so you can send a link that opens just like that.
+
+### Presets
+To give a setup a short address such as `…/preset1`, set it up on the page, copy the address,
+and add it to `presets.json` next to `build.py`:
+
+    {
+      "preset1": "http://localhost:8000/#spot=…&use=…&pass=…",
+      "rider-a-only": "#use=ride1"
+    }
+
+Each build then also writes `site/preset1/`, which opens the page with those settings. Names may
+use letters, digits, `-` and `_`. A preset names files and passes by filename and pass number, so
+it fits only a build with the same files.
 
 Good to know: distances come from GPS, and every rider's measured distance differs slightly.
 Close to the spot the passes line up well; far from it they can drift by a few metres. At low
@@ -224,9 +241,9 @@ speed, GPS jitter makes measured distances longer than the real ones.
 Then open http://localhost:8000. Opening the file directly may leave the map background blank.
 
 ## Publish
-The published page is built from the `.gpx` files in `data/` (see the `python build.py` line in
-`.github/workflows/deploy.yml`). The `.ubx` logs are in `.gitignore`, so they stay on your
-computer and never reach GitHub.
+The published page is built from the `.ubx` logs in `data/` (see the `python build.py` line in
+`.github/workflows/deploy.yml`), with a page for each preset in `presets.json`. The logs are in
+the repo, so anyone can download them: keep names and other personal details out of filenames.
 
 1. Push this folder to a GitHub repo with a `main` branch.
 2. In the repo, set Settings > Pages > Source to "GitHub Actions".

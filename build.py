@@ -5,6 +5,9 @@
   python build.py a.gpx b.ubx           uses these files, in this order (GPX and CSV only this way)
   python build.py --trim 300            cuts 300 m off both ends of each track
 
+If presets.json exists ({"preset1": "<a link copied from the page, or just its #... part>"}),
+each name also gets a short address, site/preset1/, that opens the page with those settings.
+
 Each file is one trip. CSV needs columns for latitude, longitude, time and height.
 A .ubx file is a u-blox receiver log: its NAV-PVT messages are used at the full recorded rate,
 with the receiver's own speed and accuracy values.
@@ -17,6 +20,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
+PRESETS = HERE / "presets.json"
 COLUMNS = {
     "lat": ("lat", "latitude"),
     "lon": ("lon", "lng", "long", "longitude"),
@@ -271,6 +275,35 @@ def render(template, title, tracks):
     return re.sub("__TITLE__|__DATA__", lambda m: esc if m[0] == "__TITLE__" else data, template)
 
 
+def read_presets(path):
+    """presets.json: {name: link}. Returns [(name, "#...")]; only the link's #... part is kept."""
+    if not path.exists():
+        return []
+    try:
+        presets = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        raise TrackError(f"Could not read {path.name}: {e}") from None
+    if not isinstance(presets, dict):
+        raise TrackError(f"{path.name} must be an object: {{\"preset1\": \"#spot=...\"}}")
+    out = []
+    for name, link in presets.items():
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
+            raise TrackError(f"{path.name}: preset name {name!r} may use only letters, digits, - and _")
+        if not isinstance(link, str) or "#" not in link:
+            raise TrackError(f"{path.name}: preset {name!r} needs a link with a #... part")
+        out.append((name, "#" + link.split("#", 1)[1]))
+    return out
+
+
+def preset_page(hash_):
+    """A tiny page in site/<name>/ that opens ../ with the preset's settings."""
+    target = "../" + hash_
+    href = target.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+    js = json.dumps(target).replace("<", "\\u003c")
+    return ('<!DOCTYPE html>\n<meta charset="utf-8">\n<title>GPS tracks</title>\n'
+            f'<script>location.replace({js})</script>\n<a href="{href}">Open the tracks</a>\n')
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -287,6 +320,7 @@ def main(argv=None):
     try:
         files, other = find_tracks(args.tracks)
         tracks = [load_track(p, args.smooth, args.trim, args.max_points) for p in files]
+        presets = read_presets(PRESETS)
     except TrackError as e:
         sys.exit(str(e))
 
@@ -294,6 +328,11 @@ def main(argv=None):
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(html, encoding="utf-8")
     print(f"{args.out}: {len(tracks)} track{'s' * (len(tracks) != 1)}")
+    for name, hash_ in presets:
+        page = args.out.parent / name / "index.html"
+        page.parent.mkdir(exist_ok=True)
+        page.write_text(preset_page(hash_), encoding="utf-8")
+        print(f"  preset {name}/ -> {hash_}")
     for t in tracks:
         p = t["points"][-1]
         print(f"  {t['name']}: {len(t['points'])} points, {p[3] / 1000:.1f} km, {p[2] / 60:.0f} min")

@@ -97,8 +97,10 @@ class Folder(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self.dir = Path(self._tmp.name)
+        self._presets, build.PRESETS = build.PRESETS, self.dir / "presets.json"   # none unless a test writes one
 
     def tearDown(self):
+        build.PRESETS = self._presets
         self._tmp.cleanup()
 
     def build(self, *args):
@@ -519,6 +521,30 @@ class Names(Folder):
         # and every text the script asks for by name
         for key in re.findall(r"\btx\('(\w+)'", template):
             self.assertIn(key, keys)
+
+
+
+class Presets(Folder):
+    def test_each_preset_gets_a_page_that_opens_its_link(self):
+        (self.dir / "presets.json").write_text(json.dumps({
+            "preset1": "http://localhost:8000/#spot=60.1,24.9,90,10,70,0.5,60&use=a%2Cb&pass=a%2Cb:2",
+            "only-files": "#use=x"}), encoding="utf-8")
+        self.build(gpx(self.dir / "a,b.gpx", simulate(50)))
+        page = (self.dir / "site" / "preset1" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('location.replace("../#spot=60.1,24.9,90,10,70,0.5,60&use=a%2Cb&pass=a%2Cb:2")', page)
+        self.assertIn('href="../#spot=60.1,24.9,90,10,70,0.5,60&amp;use=a%2Cb&amp;pass=a%2Cb:2"', page)
+        self.assertTrue((self.dir / "site" / "only-files" / "index.html").exists())
+
+    def test_no_presets_file_no_pages(self):
+        self.build(gpx(self.dir / "a.gpx", simulate(50)))
+        self.assertEqual([p.name for p in (self.dir / "site").iterdir()], ["index.html"])
+
+    def test_bad_presets_stop_the_build(self):
+        track = gpx(self.dir / "a.gpx", simulate(50))
+        for bad, why in [("{", "Could not read"), ('["#use=a"]', "must be an object"),
+                         ('{"../x": "#use=a"}', "may use only"), ('{"p": "use=a"}', "needs a link")]:
+            (self.dir / "presets.json").write_text(bad, encoding="utf-8")
+            self.assertIn(why, self.build_fails(track))
 
 
 if __name__ == "__main__":
