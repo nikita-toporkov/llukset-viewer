@@ -17,6 +17,9 @@ commas all work, and the height may be missing. A `.ubx` file is a u-blox receiv
 - **Tracks:** each track has a checkbox with its colour and name. The first 5 are ticked at the
   start. A track keeps its colour on the map, in the charts and in the list. From the ninth
   track on, the colours repeat with a dashed line. With only one track, there are no checkboxes.
+  Under each name: how far and how long the track recorded, for example "12.4 km, 38 min";
+  recording gaps don't count. To leave a whole file out of the page, untick its box on the
+  [timeline](#timeline).
 - **Slider and play:** in Time mode the slider sets one moment on the clock, the same for every
   ticked track, so riders recorded together move together, as they rode. In Distance mode it sets
   one distance from each track's start. A track that hasn't started yet waits at its first point
@@ -31,24 +34,20 @@ commas all work, and the height may be missing. A `.ubx` file is a u-blox receiv
 - **Time or distance:** the switch at the top changes the charts' horizontal axis. The Time axis
   is the clock, as on the [timeline](#timeline): it runs from the first ticked track's start to
   the last one's end, more than a minute with no recording is cut out (a dashed line marks the
-  cut), and its labels are clock times with the date where a new day begins.
-- **Acceleration:** the chart between speed and height shows how fast the speed changes, in
-  m/s²: above 0 is speeding up, below 0 is braking. It always shows and has no tick box. Raw
-  10 Hz speed changes are mostly noise, so each point's acceleration is the slope of the speed
-  over a window around it, 1 s at first. Set the window in the box next to the chart's title,
-  from 0 to 10 s in steps of 0.1 s; 0 uses only the points on either side. In Spot mode each pass
-  uses its own speed, as the Speed chart shows it.
-- **Speed filter:** set a minimum and maximum speed. Parts of a route outside that range turn
-  grey on the map and in the charts. Each track shows how far and how long it was inside the
-  range, for example "12.4 km, 38 min in range". Recording gaps don't count. Reset brings back
-  the full range.
-- **Layout:** the [timeline](#timeline) runs across the top. Under it, on a wide screen (1000 px or more), the charts fill the left half. The right half
-  has the map with the controls under it: tracks, spot, filters and the receiver data plots. That half
-  stays on screen while you scroll the charts, and the controls scroll on their own if they
-  don't fit. A narrower screen, like a phone, shows one column: the map, the charts, then the
-  controls. The speed and height charts are twice as tall as the acceleration chart and the
-  receiver charts. Each chart's title has its unit.
-- The controls sit in a section you can fold away.
+  cut), and its labels are clock times with the date where a new day begins. Time recorded only
+  by a file left out on the timeline is cut out too.
+- **Layout:** the [timeline](#timeline) runs across the top. Under it come the tick boxes for
+  the [receiver data](#u-blox-receiver-logs-ubx) charts (when a UBX log is shown) and the
+  Time / Distance / Spot switch. The page shows no title; it stays only in the browser tab.
+  Where there's no room for the boxes beside the switch (under 600 px), they go on a line of
+  their own under it. On a wide screen (1000 px or more), the charts fill
+  the left half. The right half has the map, three quarters of its width, with the spot and
+  RTK controls beside it, and under them the track list (the pass list in Spot mode). The map's
+  row is as tall as the controls need, at least half the height; the list takes the rest and
+  scrolls on its own if it doesn't fit. That half stays on screen while you scroll the charts.
+  A narrower screen, like a phone, shows one column: the map, the charts, the track list, then
+  the spot and RTK controls. The speed and height charts are twice as tall as the receiver
+  charts. Each chart's title has its unit.
 
 ## Timeline
 A thin band at the top of the page shows every recording's height against the clock. It stays
@@ -58,18 +57,30 @@ detailed chart.
 - **Rows:** recordings made at the same time get rows of their own; ones that don't overlap
   share a row. Each line has its recording's name above its start; hover the line for the full
   name and its clock times.
+- **Leave a file out:** each file has a small tick box at the start of its line, in its colour.
+  Untick it and the rest of the page ignores that file: it leaves the track list, the map and
+  the charts, and nothing is worked out from it any more: not the charts' axes, the Time axis
+  (time that only this file recorded is cut out) or Spot mode's passes. Its line and name stay
+  on the timeline, grey and faint, so you can tick it back. It
+  comes back as it was: ticked or unticked in the track list and, at the same spot, with its
+  passes' ticks and the reference. Leaving a file out never changes the other tracks' or
+  passes' colours. In Time mode the slider keeps its clock time; if only the file left out
+  recorded at that time, the slider moves to the cut that replaces it. With only one file,
+  there are no boxes.
 - **Gaps cut out:** more than a minute with no recording is left out and marked by a dashed
   line, so nothing is spent on empty time. The axis shows clock times in your time zone, with
   the date where a new day begins.
 - **Scale:** each line fills its row from its own lowest to its highest point, so the shape of
   the ride shows. Read heights from the Height chart.
-- **Colours:** the lines have their own muted colours, used nowhere else, so the coloured marks
-  on top stand out.
+- **Colours:** each line has its track's colour, the same as in the list, the charts and on the
+  map; an unticked track's line is faded, and a file left out is grey. In Spot mode the lines
+  turn grey, so the only colours are the pass windows.
 - **Cursor:** a short mark in each shown track's colour (each pass's in Spot mode) shows where
   the slider is. In Time mode every track is at the same moment, so the marks of recordings
   made together stand one above the other.
 - **Click or drag** on a row (Time and Distance mode) to move the slider to that moment of the
-  recording on that row. A track that wasn't ticked gets ticked.
+  recording on that row. A track that wasn't ticked gets ticked. Files left out don't count:
+  the click goes to the nearest file in use on that row, or does nothing if there is none.
 - **Spot mode:** each pass's window is a box in its colour on its recording's row, with the
   pass number ("pass 2" is 2) above it, or low inside it when the place above is taken. A filled
   box is a ticked pass. Click a box to tick or untick its pass; hover it to see the pass's name
@@ -88,7 +99,8 @@ points a second. More than 1 s without a point is a recording gap (with slow log
   accuracy in mm/s; the page shows both in km/h (mm/s × 0.0036). Distance is measured along the map, so on a
   steep slope the speed is a little higher than distance divided by time.
 - **Receiver data:** below the speed and height charts, one chart for each of the receiver's
-  values. Untick a value under "Receiver data (UBX)" in the controls to hide its chart.
+  values. Untick a value under "Receiver data (UBX)", at the top beside the Time / Distance /
+  Spot switch, to hide its chart.
 
   | Chart | From NAV-PVT | Unit |
   |---|---|---|
@@ -105,12 +117,17 @@ points a second. More than 1 s without a point is a recording gap (with slow log
   3 2–5 s, 4 5–10 s, 5 10–15 s, 6 15–20 s, 7 20–30 s, 8 30–45 s, 9 45–60 s, 10 60–90 s,
   11 90–120 s, 12 and above 120 s or more. The chart repeats this key.
 - **RTK solution:** its chart is titled with the codes, "0 - None, 1 - Float, 2 - Fixed". The
-  track list says "RTK fixed", "RTK float" or "no RTK" at the slider's moment. The buttons under the speed filter colour only *Fixed only* or *Float + fixed*
-  points; the others turn grey, as with the speed filter. *All* colours every point.
+  track list says "RTK fixed", "RTK float" or "no RTK" at the slider's moment. The buttons
+  *All*, *Float + fixed* and *Fixed only*, beside the map under the spot controls, choose which
+  points are in colour: with *Fixed only* or *Float + fixed*, the rest of the line turns grey on
+  the map and in the charts. *All* colours every point. Hover a button to see what it does.
+  With *Fixed only* or *Float + fixed*, the line under a UBX track's name
+  says how far and how long it had that solution, for example "3.1 km, 9 min with RTK fixed".
 - **Course arrow:** the track's dot on the map becomes an arrow pointing along the course.
   Untick "Course arrow on the map" to get the dot back.
 - No point of a UBX log is skipped as a GPS jump: "Ignore jumps over" applies only to GPX and
-  CSV tracks, and is hidden when the page has none.
+  CSV tracks, and is hidden while none is in use. The RTK solution buttons likewise show only
+  while a UBX log is in use.
 - Charts draw at most a few points per pixel column, and the map leaves out points within 5 cm
   of its line. Both look the same as drawing every point; the data itself keeps every point.
   An hour at 10 Hz adds about 3.3 MB to the page.
@@ -122,7 +139,8 @@ Pick a spot to see how every ride went through it, lined up metre by metre.
    which uses the first ticked ride's current position.
 2. The arrow shows the direction being compared, taken from the first ride through the spot.
    It is half see-through, so the lines under it stay visible. **Flip direction** compares the
-   rides going the other way instead.
+   rides going the other way instead; hover it to see how many passes go that way. When no
+   ride passes in the arrow's direction, the message under the map says so, with that count.
 3. The page switches to **Spot**: the horizontal axis now runs from 10 m before the spot to
    70 m after it. Each time a ride goes through the spot counts as one pass, for example
    "track2 · pass 3".
@@ -139,6 +157,10 @@ What you see:
   can be ticked too. "Partial" means the ride started or ended inside the window.
 - Each pass has its own colour, the same on the map, in the charts and in the list. From the
   ninth pass on, the colours repeat with a dashed line.
+- A file left out on the [timeline](#timeline) has no passes and doesn't count for the arrow's
+  direction or the count of passes going the other way. The other passes keep their ticks and colours. If
+  the reference was one of its passes, another pass stands in until the file is back, unless
+  you choose a new reference meanwhile.
 - **Moving the spot along the reference:** in Spot mode, **Spot here** puts the new spot where
   the reference pass is at the slider's moment, even when that pass isn't ticked. The arrow
   follows the reference's direction of travel there, and that ride's pass through the new spot
@@ -173,7 +195,7 @@ computer and never reach GitHub.
 ## Options for build.py
 - `python build.py a.gpx b.ubx` uses these files, in this order, instead of the `.ubx` logs in
   `data/`. For now this is how GPX and CSV tracks get on the page.
-- `--title "Sunday rides"` sets the page title
+- `--title "Sunday rides"` sets the title in the browser tab (the page itself shows none)
 - `--smooth 20` sets the speed averaging window in seconds (GPX and CSV; UBX has measured speed)
 - `--trim 300` cuts 300 m from both ends of every track
 - `--max-points 4000` keeps at most this many points per GPX or CSV track, so the page stays

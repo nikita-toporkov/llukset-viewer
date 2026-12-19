@@ -10,28 +10,24 @@
 <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin="anonymous"></script>
 <style>
 :root{color-scheme:light;--page:#f9f9f9;--surface:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--axis:#c2c2c2;--fade:#c9c9c9;
-  --c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c8:#ec4647;
-  --s1:#9f5b32;--s2:#584c8e;--s3:#9b7224;--s4:#9665a1;--s5:#516009;--s6:#823d60;--strip-h:0px}
+  --c1:#257de0;--c2:#f47230;--c3:#00b894;--c4:#f2a600;--c5:#ee7fac;--c6:#008a17;--c7:#6a4ce2;--c8:#ec4647;--strip-h:0px}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--page:#0b0b0b;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--fade:#4d4d4d;
-  --c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--c7:#9887ef;--c8:#eb6263;
-  --s1:#a56038;--s2:#7469ae;--s3:#946d1d;--s4:#905f9b;--s5:#6d7d2f;--s6:#a2597d}}
-/* --s1 .. --s6: the timeline's recording lines only, muted so the pass windows over them stand out.
-   Checked like --c1 .. --c8: lightness, chroma, colour-blind and normal-vision separation of
-   neighbours, 3:1 against the surface, in both modes. */
+  --c1:#338ced;--c2:#e76624;--c3:#00a888;--c4:#d28e05;--c5:#e24d8b;--c6:#0aac23;--c7:#9887ef;--c8:#eb6263}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
-/* One column (phones, narrow windows): title, map, plots, then the controls, with the play bar
-   at the bottom. .side and .plots only group things for the two columns of wide screens. */
+/* One column (phones, narrow windows): mode buttons, map, charts, the track list, then the spot
+   and RTK controls, with the play bar at the bottom. .side, .top and .plots only group things
+   for the two columns of wide screens. */
 main{max-width:1000px;margin:auto;padding:12px 12px 0;display:flex;flex-direction:column}
-.side,.plots{display:contents}
+.side,.top,.plots{display:contents}
 #panel{order:1}
-.bar{order:2}
-h1{font-size:1.15rem;margin:0;min-width:0;overflow-wrap:anywhere}
-header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
-.mode{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;flex:none}
+.ctl{order:2}
+.bar{order:3}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:10px;container-type:inline-size}
+.mode{display:flex;border:1px solid var(--axis);border-radius:8px;overflow:hidden;flex:none;margin-left:auto}
 .mode button{border:0;background:var(--surface);color:var(--ink2);font:inherit;font-size:.9rem;padding:9px 12px;cursor:pointer}
 .mode button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
-button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--c1);outline-offset:-2px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--c1);outline-offset:-2px}
 #map{height:34vh;min-height:200px;border-radius:8px;background:var(--grid);z-index:0}
 #note,#empty{font-size:.85rem;color:var(--ink2);margin:6px 0 0}
 #empty{font-size:1rem;color:var(--ink)}
@@ -56,8 +52,7 @@ figure.big svg{height:clamp(160px,22vh,260px)}       /* speed and height: twice 
    changing the filter repaints only its own layer, never the long lines underneath. */
 figure svg.lit,figure svg.over{position:absolute;inset:0;pointer-events:none;will-change:transform}
 figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-nums}
-#panel{margin-top:10px;background:var(--surface);border-radius:8px;padding:0 12px}
-#panel summary{cursor:pointer;padding:10px 0;font-size:.9rem;color:var(--ink2)}
+#panel,.ctl{margin-top:10px;background:var(--surface);border-radius:8px;padding:0 12px}
 .list{list-style:none;margin:0;padding:0}
 .list li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;padding:5px 0;border-top:1px solid var(--grid)}
 .list label{display:flex;align-items:center;gap:8px;min-width:0;min-height:32px;cursor:pointer}
@@ -73,36 +68,31 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 .single .st{padding-left:0}
 .list li.off .now{visibility:hidden}
 #tracks li.off .st{visibility:hidden}
-.filter{border:0;border-top:1px solid var(--grid);margin:0;padding:8px 0 10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center}
-.filter legend{float:left;grid-column:1/-1;padding:0;font-size:.9rem;color:var(--ink2)}
-.filter input{width:100%;margin:0;height:28px;accent-color:var(--ink)}
-.filter output{font-variant-numeric:tabular-nums;font-size:.9rem;min-width:5.5em;text-align:right}
-.filter button,.spot button,.carr button{border:1px solid var(--axis);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:.9rem;padding:6px 12px;cursor:pointer}
-.filter button{grid-column:1/-1;justify-self:start}
+.spot button,.carr button{border:1px solid var(--axis);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:.9rem;padding:6px 12px;cursor:pointer}
 .spot button[aria-pressed=true],.carr button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
 .spot button:disabled,.mode button:disabled{opacity:.4;cursor:default}
-.spot{border:0;border-top:1px solid var(--grid);margin:0;padding:8px 0 10px}
+.spot{border:0;margin:0;padding:8px 0 10px;min-width:0}
 .spot legend{float:left;width:100%;padding:0;font-size:.9rem;color:var(--ink2);margin-bottom:6px}
 .spot .row{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;clear:both}
 .spot .nums{margin-top:8px;font-size:.9rem}
-.spot .nums label{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.spot .nums label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px}
 .spot input[type=number]:invalid{box-shadow:none}
 .spot input[type=number]{width:4.8em;font:inherit;padding:4px 6px;border:1px solid var(--axis);border-radius:6px;background:var(--surface);color:var(--ink)}
-#sstat{margin:8px 0 0;font-size:.85rem;color:var(--ink2)}
 .picking .leaflet-container{cursor:crosshair}
 .leaflet-spotdir-pane path.spotmark{stroke:#191919}
 .leaflet-spot-pane path.spotring{stroke:#191919;fill:#191919}
-#fnone{grid-column:1/-1;margin:0;font-size:.85rem}
-/* Receiver data (UBX logs): tick boxes for its plots, the solution filter */
-.xsel{border:0;border-top:1px solid var(--grid);margin:0;padding:8px 0 6px;min-width:0}
-.xsel legend{float:left;width:100%;padding:0;font-size:.9rem;color:var(--ink2);margin-bottom:2px}
-.xsel .row{clear:both;display:flex;flex-wrap:wrap;gap:0 16px}
-.xsel label{display:inline-flex;align-items:center;gap:6px;min-height:32px;font-size:.9rem;cursor:pointer}
-.xsel input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--ink)}
+#fnone{margin:8px 0 0;font-size:.85rem;color:var(--ink2)}
+/* Receiver data (UBX logs): tick boxes for its charts, at the top beside the mode buttons. Where
+   the header is under 600 px wide, the boxes go on a line of their own under the buttons. */
+.xsel{flex:1 1 380px;min-width:0;border:0;margin:0;padding:0}
+.xsel legend{float:left;padding:0;margin-right:12px;font-size:.8rem;line-height:24px;color:var(--ink2)}
+.xsel .row{display:flex;flex-wrap:wrap;gap:0 14px}
+.xsel label{display:inline-flex;align-items:center;gap:5px;min-height:24px;font-size:.8rem;cursor:pointer;white-space:nowrap}
+.xsel input{width:15px;height:15px;margin:0;flex:none;accent-color:var(--ink)}
+@container (max-width:599px){.xsel{order:1;flex-basis:100%}}
 .key{margin:2px 12px 2px;font-size:.8rem;color:var(--ink2)}
-.carr{border:0;border-top:1px solid var(--grid);margin:0;padding:8px 0 10px}
-.carr legend{float:left;width:100%;padding:0;font-size:.9rem;color:var(--ink2);margin-bottom:6px}
-.carr .row{clear:both;display:flex;flex-wrap:wrap;gap:6px 8px}
+.carr{border:0;border-top:1px solid var(--grid);margin:0;padding:8px 0 10px;min-width:0}
+.carr .row{display:flex;flex-wrap:wrap;gap:6px 8px}
 .leaflet-marker-pane .arrow svg{display:block;overflow:visible}
 .bar{position:sticky;bottom:0;background:var(--page);padding:8px 0 max(10px,env(safe-area-inset-bottom));display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:"keys slider" "keys where";gap:2px 10px;align-items:center;margin-top:10px;z-index:1}
 .keys{grid-area:keys;display:flex;align-items:center;gap:6px}
@@ -123,6 +113,13 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 #strip.spot #tlbase{cursor:default}
 .tl text{font-size:10px;fill:var(--ink2);font-variant-numeric:tabular-nums}
 .tl path.off{opacity:.35}
+#strip.spot path.trk{stroke:var(--ink2);opacity:.55}  /* Spot mode: grey, so the pass windows' colours stand out */
+/* Each file's tick box (11 px, hit area 19 px); a file left out turns grey and faint */
+.tl .use{position:absolute;padding:4px;margin:-4px;line-height:0;cursor:pointer}
+.tl .use input{display:block;width:11px;height:11px;margin:0;cursor:pointer}
+#strip path.trk.out{stroke:var(--ink2);opacity:.22}
+.tl text.out{opacity:.45}
+.list li[hidden]{display:none}
 .pw rect,.pw text{pointer-events:all;cursor:pointer}
 .pw .win{fill-opacity:.3;stroke-width:1.5}
 .pw.off .win{fill-opacity:0;stroke-opacity:.55}
@@ -132,18 +129,19 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 .pw text{fill:var(--ink);font-size:9.5px;font-weight:600}
 .pw.off text{fill:var(--ink2)}
 .list li.hot{background:var(--grid)}
-.awin{margin-left:10px;font-size:.85rem;white-space:nowrap}
-.awin input{width:4.2em;font:inherit;padding:1px 4px;border:1px solid var(--axis);border-radius:6px;background:var(--surface);color:var(--ink)}
-.awin input:invalid{box-shadow:none}
-/* Two columns on wide screens: the plots on the left; on the right the map with the controls
-   under it, kept on screen while the plots scroll. Controls that don't fit scroll on their own. */
+/* Two columns on wide screens: the charts on the left. On the right, kept on screen while the
+   charts scroll: the map, 3/4 of the width, with the spot and RTK controls beside it, and the
+   track list under them. The map's row is as tall as the controls need, from half the column to
+   70% of it (past that the controls scroll); the list takes the rest and scrolls if it must. */
 @media(min-width:1000px){
   main{max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:0 16px;padding:12px 16px 0}
   header{grid-area:1/1}
   .plots{display:block;grid-area:2/1}
   #strip{padding:12px 16px 0}
   .side{display:flex;flex-direction:column;grid-area:1/2/3/3;align-self:start;position:sticky;top:calc(var(--strip-h) + 12px);height:calc(100vh - var(--strip-h) - 24px)}
-  #map{flex:none;height:50%}
+  .top{display:grid;grid-template:minmax(0,1fr)/minmax(0,3fr) minmax(200px,1fr);gap:0 12px;flex:none;min-height:50%;max-height:70%}
+  #map{height:auto}
+  .ctl{margin-top:0;min-height:0;overflow-y:auto}
   #panel{flex:0 1 auto;min-height:0;overflow-y:auto}
 }
 </style>
@@ -151,33 +149,26 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 <body>
 <div id="strip" hidden><div class="tl"><svg id="tlbase" role="img" aria-label="Timeline: the height of each recording against the clock"></svg><svg id="tlwin" class="lay" aria-hidden="true"></svg><svg id="tlcur" class="lay" aria-hidden="true"></svg></div></div>
 <main>
-<header><h1>__TITLE__</h1>
+<header>
+<fieldset id="xsel" class="xsel" hidden><legend>Receiver data (UBX)</legend><div class="row" id="xboxes"></div></fieldset>
 <div class="mode" role="group" aria-label="Horizontal axis"><button data-m="17" aria-pressed="true">Time</button><button data-m="3" aria-pressed="false">Distance</button><button data-m="7" aria-pressed="false" id="mspot" disabled title="Set a spot first">Spot</button></div></header>
 <div class="side">
-<div id="map"></div><p id="note" hidden></p><p id="empty" role="status" hidden>Tick a track to see it</p>
-<details id="panel" open><summary>Tracks, spot and filters</summary>
-<ul id="tracks" class="list"></ul>
-<ul id="passes" class="list" hidden></ul>
+<div class="top"><div id="map"></div>
+<div class="ctl">
 <fieldset class="spot"><legend>Compare passes at a spot</legend>
 <div class="row"><button id="spick" type="button" aria-pressed="false">Set spot on map</button><button id="shere" type="button">Spot here</button><button id="sflip" type="button" disabled>Flip direction</button><button id="sclear" type="button" disabled>Clear</button></div>
 <div class="row nums"><label>Before <input id="sbefore" type="number" min="0" max="5000" step="5" value="10"> m</label><label>After <input id="safter" type="number" min="0" max="5000" step="5" value="70"> m</label><label>Radius <input id="sradius" type="number" min="0" max="200" step="0.05" value="0.5"> m</label><label id="ljump">Ignore jumps over <input id="sjump" type="number" min="10" max="400" step="5" value="60"> km/h</label></div>
-<p id="sstat" role="status">Pick a spot to compare every pass through it, lined up by distance.</p>
 </fieldset>
-<fieldset class="filter"><legend>Speed filter</legend>
-<label for="fmin">Min</label><input id="fmin" type="range" min="0" value="0"><output id="omin" for="fmin"></output>
-<label for="fmax">Max</label><input id="fmax" type="range" min="0"><output id="omax" for="fmax"></output>
-<p id="fnone" role="status" hidden>No points pass the filters. The routes stay grey.</p>
-<button id="freset" type="button">Reset</button>
+<fieldset class="carr" id="fcarr" aria-label="RTK solution: which points show in colour" hidden>
+<div class="row"><button type="button" data-c="0" aria-pressed="true" title="Every point in colour">All</button><button type="button" data-c="1" aria-pressed="false" title="In colour: only points with an RTK float or fixed solution">Float + fixed</button><button type="button" data-c="2" aria-pressed="false" title="In colour: only points with an RTK fixed solution">Fixed only</button></div>
+<p id="fnone" role="status" hidden>No point shown has this RTK solution, so the routes stay grey.</p>
 </fieldset>
-<fieldset class="carr" id="fcarr" hidden><legend>RTK solution (UBX logs): show in colour</legend>
-<div class="row"><button type="button" data-c="0" aria-pressed="true">All</button><button type="button" data-c="1" aria-pressed="false">Float + fixed</button><button type="button" data-c="2" aria-pressed="false">Fixed only</button></div>
-</fieldset>
-<fieldset id="xsel" class="xsel" hidden><legend>Receiver data (UBX)</legend><div class="row" id="xboxes"></div></fieldset>
-</details>
+</div></div>
+<p id="note" hidden></p><p id="empty" role="status" hidden>Tick a track to see it</p>
+<div id="panel"><ul id="tracks" class="list" aria-label="Tracks"></ul><ul id="passes" class="list" aria-label="Passes through the spot" hidden></ul></div>
 </div>
 <div class="plots">
 <figure class="big"><figcaption><span id="ls">Speed (km/h)</span><b id="vs"></b></figcaption><div class="plot"><svg id="cs" role="img" aria-label="Speed along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
-<figure id="fa"><figcaption><span><span id="la">Acceleration (m/s²)</span><label class="awin">over <input id="awin" type="number" min="0" max="10" step="0.1" value="1" aria-label="Acceleration: seconds of speed it is worked out over"> s</label></span><b id="va"></b></figcaption><div class="plot"><svg id="ca" role="img" aria-label="Acceleration along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
 <figure class="big" id="fh"><figcaption><span>Height (m)</span><b id="vh"></b></figcaption><div class="plot"><svg id="ch" role="img" aria-label="Height along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
 <figure id="fg" hidden><figcaption><span>Time lost to reference (s) <small>(counted from the spot; below 0 = gained)</small></span><b id="vg"></b></figcaption><div class="plot"><svg id="cg" role="img" aria-label="Seconds lost or gained against the reference pass, counted from the spot"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
 <div id="xfigs"></div>
@@ -198,20 +189,21 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 // A UBX track (u-blox receiver log) has every recorded point, the receiver's own 3D speed at [4],
 // and its receiver values as columns in "ubx". Here they are added to its rows from [9] on, in
 // the order of XF (other tracks get nulls there), so that passes, charts and the slider handle
-// them like the other fields. Every row then gets [17] its place on the timeline (CLK, below) and
-// [18] the acceleration (ACC).
-const SEC = 2, DIST = 3, SPOT = 7, GAP = 8, CLK = 17, ACC = 18;
+// them like the other fields. Every row then gets [17] its place on the timeline (CLK, below).
+const SEC = 2, DIST = 3, SPOT = 7, GAP = 8, CLK = 17;
 const TIME = CLK;                      // Time mode runs on the timeline: tracks line up by the clock
 const XF = ['carr', 'hAcc', 'vAcc', 'sAcc', 'corrAge', 'pDOP', 'course', 'courseAcc'];
 const CARR = 9, CORR = 13, COURSE = 15;           // [9] solution: 0 no RTK, 1 float, 2 fixed
 // Colours --c1 .. --c8 in this fixed order: tracks take them in file order, passes in pass order.
 // From the ninth on they repeat, dashed.
 const look = i => ({cls: 'c' + (i % 8 + 1), color: `var(--c${i % 8 + 1})`, dash: i >= 8});
+// use: the file's tick on the timeline; a file left out is skipped by everything else (useFile).
+// on: its tick in the track list. ok[i] = point i passes the RTK filter.
 const T = __DATA__.map((t, i) => {
   const P = t.points, n = P.length, X = t.ubx;
   P.forEach((r, j) => r.push(null, null, ...XF.map(k => X ? X[k][j] : null)));
-  return {name: t.name, start: t.start, P, last: n - 1, i, ...look(i),
-    on: i < 5, ok: new Uint8Array(n).fill(1), rx: !!X, join: joins(P)};   // ok[i] = point i passes the filters
+  return {name: t.name, start: t.start, P, last: n - 1, i, ...look(i), use: true,
+    on: i < 5, ok: new Uint8Array(n).fill(1), rx: !!X, join: joins(P)};
 });
 // join[i] = 1 if points i and i + 1 are in the same recording segment, so a line joins them
 function joins(P) {
@@ -221,31 +213,40 @@ function joins(P) {
 }
 const anyRx = T.some(t => t.rx);
 const anyGps = T.some(t => !t.rx);                 // a GPX or CSV track: speed from positions, which can jump
+const used = () => T.filter(t => t.use);           // the files not left out
 const $ = id => document.getElementById(id);
 
 // ---- Timeline: the clock with every stretch of more than a minute without any recording cut
 // out. Time mode and the strip at the top both run on it, so tracks recorded together line up by
 // the clock, and sessions on different days sit side by side. A row's CLK is its timeline seconds.
+// The strip shows every file (tl.pieces); Time mode only the files in use (tl.axis), so a stretch
+// that only a left-out file recorded is cut out of it too.
 const TL = {lane: 28, tag: 12, band: 15, axis: 15, cut: 60, brk: 14, pad: 6};
-const tl = {on: T.length > 0 && T.every(t => Number.isFinite(t.start)), w: 0, marks: new Map(), taken: [], pieces: []};
+const tl = {on: T.length > 0 && T.every(t => Number.isFinite(t.start)), w: 0, marks: new Map(), taken: [], pieces: [], axis: []};
 const tEnd = t => t.start + t.P[t.last][SEC];
-if (tl.on) {
-  // Stretches of recording in clock seconds. cut[i] = 1: the strip draws no line from point i to
-  // i + 1 (a new segment, or more than a minute between them).
-  const spans = [];
-  for (const t of T) {
-    t.cut = new Uint8Array(t.last);
+// The stretches of recording of the tracks in list, in clock seconds from a to b, merged where
+// they overlap or less than a minute lies between them; off: where each begins on the timeline.
+function stretches(list) {
+  const spans = [], out = [];
+  for (const t of list) {
     let a = 0;
-    for (let i = 0; i < t.last; i++) {
-      if (t.join[i] && t.P[i + 1][SEC] - t.P[i][SEC] <= TL.cut) continue;
-      t.cut[i] = 1; spans.push([t.start + t.P[a][SEC], t.start + t.P[i][SEC]]); a = i + 1;
-    }
+    for (let i = 0; i < t.last; i++) if (t.cut[i]) { spans.push([t.start + t.P[a][SEC], t.start + t.P[i][SEC]]); a = i + 1; }
     spans.push([t.start + t.P[a][SEC], tEnd(t)]);
   }
   spans.sort((x, y) => x[0] - y[0]);
-  for (const [a, b] of spans) { const p = tl.pieces.at(-1); if (p && a - p.b <= TL.cut) p.b = Math.max(p.b, b); else tl.pieces.push({a, b}); }
-  let off = 0;                         // p.off: where stretch p begins on the timeline
-  for (const p of tl.pieces) { p.len = Math.max(p.b - p.a, 1e-3); p.b = p.a + p.len; p.off = off; off += p.len; }
+  for (const [a, b] of spans) { const p = out.at(-1); if (p && a - p.b <= TL.cut) p.b = Math.max(p.b, b); else out.push({a, b}); }
+  let off = 0;
+  for (const p of out) { p.len = Math.max(p.b - p.a, 1e-3); p.b = p.a + p.len; p.off = off; off += p.len; }
+  return out;
+}
+if (tl.on) {
+  // cut[i] = 1: a stretch ends at point i, and the strip draws no line from it to i + 1 (a new
+  // segment, or more than a minute between them)
+  for (const t of T) {
+    t.cut = new Uint8Array(t.last);
+    for (let i = 0; i < t.last; i++) t.cut[i] = !(t.join[i] && t.P[i + 1][SEC] - t.P[i][SEC] <= TL.cut);
+  }
+  tl.pieces = stretches(T);
   // Rows in the strip: each recording, earliest first, goes in the first row free when it starts
   const ends = [];
   for (const t of [...T].sort((x, y) => x.start - y.start || x.i - y.i)) {
@@ -256,44 +257,28 @@ if (tl.on) {
   tl.lanes = ends.length;
   $('strip').hidden = false;
 }
-function piece(key, v) {               // the last stretch whose key (a: clock, off: timeline) is <= v
-  const P = tl.pieces;
+function piece(key, v) {               // the last stretch of Time mode's axis whose key (a: clock, off: timeline) is <= v
+  const P = tl.axis;
   let lo = 0, hi = P.length - 1;
   while (lo < hi) { const m = (lo + hi + 1) >> 1; if (P[m][key] <= v) lo = m; else hi = m - 1; }
   return P[lo];
 }
 const clkOf = s => { const p = piece('a', s); return p.off + Math.min(Math.max(s - p.a, 0), p.len); };      // clock -> timeline
 const clockOf = u => { const p = piece('off', u); return p.a + Math.min(Math.max(u - p.off, 0), p.len); };  // timeline -> clock
-for (const t of T) for (const r of t.P) r[CLK] = tl.on ? clkOf(t.start + r[SEC]) : r[SEC];
-
-// ---- Acceleration (m/s²): how fast the speed changes; above 0 is speeding up. At each point, the
-// slope of the speed over accWin seconds around it (least squares), within its recording segment.
-// With fewer than 3 points in that window (accWin 0, say), from the points on either side.
-let accWin = 1;
-function setAcc(P) {
-  const n = P.length, half = accWin / 2 + 1e-9;
-  let a = 0, b = 0;
-  for (let i = 0; i < n; i++) {
-    const t0 = P[i][SEC], seg = P[i][6];
-    while (P[a][6] !== seg || P[a][SEC] < t0 - half) a++;
-    if (b < i) b = i;
-    while (b + 1 < n && P[b + 1][6] === seg && P[b + 1][SEC] <= t0 + half) b++;
-    let lo = a, hi = b;
-    if (hi - lo < 2) { lo = i && P[i - 1][6] === seg ? i - 1 : i; hi = i + 1 < n && P[i + 1][6] === seg ? i + 1 : i; }
-    let st = 0, sv = 0, num = 0, den = 0;
-    for (let j = lo; j <= hi; j++) { st += P[j][SEC]; sv += P[j][4]; }
-    const tm = st / (hi - lo + 1), vm = sv / (hi - lo + 1);
-    for (let j = lo; j <= hi; j++) { const d = P[j][SEC] - tm; num += d * (P[j][4] - vm); den += d * d; }
-    P[i][ACC] = den > 0 ? num / den / 3.6 : null;       // km/h per second -> m/s²
-  }
+function setAxis() {                   // Time mode's axis from the files in use, and every row's place on it
+  const list = used();
+  if (tl.on) tl.axis = stretches(list.length ? list : T);
+  for (const t of T) for (const r of t.P) r[CLK] = tl.on ? clkOf(t.start + r[SEC]) : r[SEC];
 }
-T.forEach(t => setAcc(t.P));
+setAxis();
 
 let mode = TIME, cur = 0, playing = false, passes = [];
 const spot = {at: null, dir: null, before: 10, after: 70, radius: .5, jump: 60, ref: null};
 let hashSaved = '';                    // the #spot=… this page wrote itself
 let refWanted = null;                  // {track, tc}: Spot here keeps this ride as the reference
-const items = () => mode === SPOT ? passes : T;
+let refChoice = null;                  // {track, tc}: the reference chosen at this spot
+let otherWay = 0;                      // passes through the spot going against the arrow
+const items = () => mode === SPOT ? passes : used();
 const shown = () => items().filter(t => t.on);
 // The axis: Time from the first ticked track's start to the last one's end, Distance from 0
 const start = () => mode === SPOT ? -spot.before : mode !== TIME || !shown().length ? 0 : Math.min(...shown().map(t => t.P[0][TIME]));
@@ -321,7 +306,12 @@ const DASH = '7 5';
 const SOLN = ['no RTK', 'RTK float', 'RTK fixed'];
 let rxOn = false, arrowsOn = true;     // a UBX track is shown; course arrows instead of dots
 if (T.length < 2) document.body.classList.add('single');
-if (!anyGps) $('ljump').style.display = 'none';    // only GPX and CSV positions can jump
+function fitControls() {               // controls for one kind of file show while a file of that kind is in use
+  const list = used();
+  $('ljump').style.display = list.some(t => !t.rx) ? '' : 'none';    // only GPX and CSV positions can jump
+  $('fcarr').hidden = !list.some(t => t.rx);                         // the RTK solution: UBX logs only
+}
+fitControls();
 
 // ---- Raw speed. Speed = distance from the previous point / time since it, without smoothing.
 // A point that would mean a speed above the jump limit is a GPS jump: it is skipped and adds no
@@ -404,6 +394,9 @@ function setArrows(on) {
 }
 if (window.L) {
   map = L.map('map');
+  // On a wide screen the map's row is as tall as the controls beside it, so it can change height
+  // without the window changing size: tell Leaflet, or part of the map stays blank
+  new ResizeObserver(() => map.invalidateSize()).observe($('map'));
   let loaded = false;
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'})
@@ -479,7 +472,6 @@ if (anyRx) {
       val: v => v.toFixed(c.d) + c.unit, box: tickBox(c.name, () => refresh(cur))});
   }
   tickBox('Course arrow on the map', e => setArrows(e.target.checked));
-  $('fcarr').hidden = false;
 }
 function tickBox(text, onChange) {
   const lab = document.createElement('label'), box = document.createElement('input');
@@ -490,7 +482,6 @@ function tickBox(text, onChange) {
 // mid0: the axis always holds 0, and its 0 line is darker (above and below 0 mean opposite things)
 const charts = [
   {svg: $('cs'), k: 4, zero: true, b: $('vs'), val: v => v.toFixed(1) + ' km/h'},
-  {svg: $('ca'), k: ACC, zero: false, mid0: true, b: $('va'), val: v => signed(v, ' m/s²', 2)},
   {svg: $('ch'), k: 5, zero: false, b: $('vh'), val: (v, t) => t.rx ? v.toFixed(2) + ' m' : Math.round(v) + ' m'},
   {svg: $('cg'), k: GAP, zero: false, mid0: true, b: $('vg'), val: v => signed(v, ' s', 1), spotOnly: true},
   ...(anyRx ? XCHARTS : [])]
@@ -498,8 +489,8 @@ const charts = [
 if (!charts.some(c => c.k === 5)) $('fh').hidden = true;
 for (const c of charts) c.fig = c.svg.closest('figure');
 function nice(span, n) { const raw = span / n, p = 10 ** Math.floor(Math.log10(raw)); return [1, 2, 5, 10].find(m => m * p >= raw) * p; }
-// y-axes cover every track, so ticking never rescales them. In Spot mode they fit the passes shown,
-// so one odd pass (a stop, a GPS jump) can't flatten the others.
+// y-axes cover every track in use, so ticking never rescales them (leaving a file out does). In
+// Spot mode they fit the passes shown, so one odd pass (a stop, a GPS jump) can't flatten the others.
 function yRange(c, list) {
   if (c.wrap) return {sy: 90, lo: 0, hi: 360};        // course: always the full circle
   let lo = Infinity, hi = -Infinity;
@@ -512,7 +503,7 @@ function yRange(c, list) {
   const sy = c.int ? Math.max(1, nice(hi - lo, 3)) : nice(hi - lo, 3);
   return {sy, lo: Math.floor(lo / sy) * sy, hi: Math.ceil(hi / sy) * sy};
 }
-for (const c of charts) c.track = yRange(c, T);
+for (const c of charts) c.track = yRange(c, used());
 const SVG = 'http://www.w3.org/2000/svg';
 function el(name, attrs) { const e = document.createElementNS(SVG, name); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; }
 // Path through the points of one item, along the stretches i -> i + 1 where mask[i] is 1.
@@ -569,7 +560,6 @@ function draw() {
   rxOn = on.some(t => t.rx); xAt = new Map();
   $('xsel').hidden = !rxOn;
   $('ls').textContent = mode === SPOT && anyGps ? 'Speed, raw (km/h)' : 'Speed (km/h)';
-  $('la').textContent = mode === SPOT && anyGps ? 'Acceleration, from raw speed (m/s²)' : 'Acceleration (m/s²)';
   for (const c of charts) {
     c.fig.hidden = !active(c);
     if (c.fig.hidden) continue;
@@ -595,7 +585,7 @@ function draw() {
       } else if (mode === TIME && tl.on) {
         // Clock times, as on the timeline, and a dashed line where it cuts out a gap
         const parts = [];
-        for (const p of tl.pieces) {
+        for (const p of tl.axis) {
           const a = Math.max(s0, p.off), b = Math.min(total, p.off + p.len);
           if (b - a <= 1e-9) continue;
           if (p.off > s0 + 1e-9) g += `<line x1="${c.x(p.off)}" x2="${c.x(p.off)}" y1="${PAD.t}" y2="${h - PAD.b}" stroke="var(--axis)" stroke-dasharray="3 3"/>`;
@@ -645,7 +635,8 @@ function draw() {
 // or untick the pass. In Time and Distance mode a click or drag moves the slider to that moment of
 // the row's recording. Three layers: lines and axis (redrawn only when the width changes), pass
 // windows (redrawn by draw()), and the cursor marks, which go() moves. The stretches and rows are
-// worked out with the timeline, near the top.
+// worked out with the timeline, near the top. Each file has a tick box at the start of its line:
+// unticked, the file is left out of everything else (useFile), and its line and name turn grey.
 // x positions: the stretches side by side, each cut TL.brk pixels wide
 function tlLayout(w) {
   const total = tl.pieces.reduce((s, p) => s + p.len, 0);
@@ -719,8 +710,17 @@ function fitText(s, room, font) {  // s, or as much of it as fits, ending in …
 }
 function tlBase(w) {
   tl.w = w; tlLayout(w);
-  const base = $('tlbase'), bottom = tl.lanes * TL.lane;
+  const base = $('tlbase'), bottom = tl.lanes * TL.lane, boxes = T.length > 1;
   base.style.height = bottom + TL.axis + 'px';
+  // The tick boxes, at the start of each line: one placed too close to the one before it in its
+  // row (a very short recording) moves right, so they never overlap
+  const boxEnd = [];
+  if (boxes) for (const t of [...T].sort((a, b) => a.lane - b.lane || a.start - b.start)) {
+    t.bx = Math.min(w - 12, Math.max(tlX(t.start), (boxEnd[t.lane] ?? -Infinity) + 3));
+    boxEnd[t.lane] = t.bx + 11;
+    if (!t.useLab) t.useLab = useBox(t);
+    t.useLab.style.left = t.bx + 'px'; t.useLab.style.top = t.lane * TL.lane + .5 + 'px';
+  }
   base.replaceChildren();
   const add = (name, attrs, text) => { const e = el(name, attrs); if (text != null) e.textContent = text; base.append(e); return e; };
   for (let i = 1; i < tl.px.length; i++) {         // the cuts
@@ -744,16 +744,16 @@ function tlBase(w) {
       const v = t.P[i][5];
       Y[i] = flat ? top + TL.band / 2 : v == null ? NaN : top + TL.band / 2 - (v - mid) / span * (TL.band - 3);
     }
-    t.tlPath = el('path', {d: tlLine(t, X, Y), stroke: `var(--s${t.i % 6 + 1})`});
+    t.tlPath = el('path', {class: t.use ? 'trk' : 'trk out', d: tlLine(t, X, Y), stroke: t.color, ...(t.dash ? {'stroke-dasharray': '4 3'} : {})});   // the track's own colour
     const tip = el('title'); tip.textContent = `${t.name} · ${day(t.start)} ${hm(t.start, true)}–${hm(tEnd(t), true)}`;
     t.tlPath.append(tip); lines.append(t.tlPath);
-    // its name above the start of the line, cut short where the next recording in the row begins
-    const next = T.filter(o => o.lane === t.lane && o.start > t.start).map(o => tlX(o.start)), x0 = X[0] + 1;
+    // its name above the start of the line, after the tick box, cut short where the next
+    // recording in the row begins. Pass tags keep clear of both (tl.taken).
+    const next = T.filter(o => o.lane === t.lane && o.start > t.start).map(o => tlX(o.start)), x0 = boxes ? t.bx + 14 : X[0] + 1;
     const s = fitText(t.name, Math.min(Math.min(w - TL.pad, ...next) - x0 - 6, 260), FONT);
-    if (s) {
-      add('text', {x: x0, y: t.lane * TL.lane + TL.tag - 2.5}, s);
-      tl.taken[t.lane].push([x0, x0 + textW(s, FONT)]);
-    }
+    t.tlLabel = s ? add('text', {x: x0, y: t.lane * TL.lane + TL.tag - 2.5, ...(t.use ? {} : {class: 'out'})}, s) : null;
+    const a = boxes ? t.bx : x0, b = s ? x0 + textW(s, FONT) : boxes ? t.bx + 11 : x0;
+    if (b > a) tl.taken[t.lane].push([a, b]);
   }
   base.append(lines);
   document.documentElement.style.setProperty('--strip-h', $('strip').offsetHeight + 'px');
@@ -765,7 +765,7 @@ function tlDraw() {
   if (w && w !== tl.w) tlBase(w);
   if (!tl.w) return;                               // not laid out yet
   $('strip').classList.toggle('spot', mode === SPOT);
-  for (const t of T) t.tlPath.classList.toggle('off', mode !== SPOT && !t.on);
+  for (const t of T) t.tlPath.classList.toggle('off', mode !== SPOT && !t.on && t.use);
   const win = $('tlwin'), top = $('tlcur');
   win.replaceChildren(); top.replaceChildren(); tl.marks = new Map();
   for (const p of passes) if (p.li) p.li.classList.remove('hot');
@@ -814,12 +814,41 @@ function tlMove(on) {              // called by go(): each mark to its item's mo
   }
 }
 // Time and Distance mode: a click or drag on a row moves the slider to that moment of the row's
-// recording at that time (or the nearest one in the row), and ticks it if it wasn't.
+// recording at that time (or the nearest one in the row), and ticks it if it wasn't. A file left
+// out doesn't count: a click on it goes to the nearest file in use in the row.
 function tlJump(t, s) {
   stop();
   const sec = Math.min(t.P[t.last][SEC], Math.max(0, s - t.start)), v = atBy(t, SEC, sec)[mode];
   if (t.on) go(v, true);
   else { t.on = true; t.box.checked = true; refresh(v); }
+}
+// A file's tick box on the strip, in the file's colour, with room around it to hit it
+const useTip = t => t.use ? `${t.name}: untick to leave this file out of everything but the timeline` : `${t.name} is left out: tick to take it back`;
+function useBox(t) {
+  const lab = document.createElement('label'), box = document.createElement('input');
+  lab.className = 'use'; lab.title = useTip(t);
+  box.type = 'checkbox'; box.checked = t.use; box.style.accentColor = t.color;
+  box.setAttribute('aria-label', 'Use ' + t.name);
+  box.addEventListener('change', () => useFile(t, box.checked));
+  lab.append(box); $('tlbase').parentNode.append(lab);
+  return lab;
+}
+// Leave a file out, or take it back. Left out, it is gone from the track list, the map and the
+// charts, and nothing is worked out from it: the charts' axes, Time mode's axis, the passes in Spot
+// mode, which controls show. Taken back, it returns ticked or unticked in the list as it was.
+// Time mode stays at the same clock time; Spot mode keeps the passes' ticks and the reference.
+function useFile(t, on) {
+  const moment = mode === TIME && tl.on ? clockOf(cur) : null;
+  t.use = on;
+  t.li.hidden = !on; t.useLab.title = useTip(t);
+  t.tlPath.classList.toggle('out', !on);
+  if (t.tlLabel) t.tlLabel.classList.toggle('out', !on);
+  setAxis();
+  for (const c of charts) c.track = yRange(c, used());
+  fitControls();
+  if (moment !== null) cur = clkOf(moment);
+  if (spot.at) rebuildPasses(false, true);
+  else refresh(cur);
 }
 if (tl.on) {
   const base = $('tlbase'), moment = e => tlT(e.clientX - base.getBoundingClientRect().left);
@@ -829,7 +858,7 @@ if (tl.on) {
     if (mode === SPOT) return;
     const s = moment(e), lane = Math.max(0, Math.min(tl.lanes - 1, Math.floor((e.clientY - base.getBoundingClientRect().top) / TL.lane)));
     let bd = Infinity;
-    for (const t of T) if (t.lane === lane) {
+    for (const t of T) if (t.lane === lane && t.use) {
       const d = s < t.start ? t.start - s : s > tEnd(t) ? s - tEnd(t) : 0;
       if (d < bd) { bd = d; held = t; }
     }
@@ -842,62 +871,43 @@ if (tl.on) {
   new ResizeObserver(() => { if (base.clientWidth !== tl.w) { tlDraw(); go(cur); } }).observe(base);
 }
 
-// ---- Speed filter. Redraws only the coloured parts, at most once per animation frame.
-let topSpeed = 1, fLo = 0, fHi = 1, pending = 0;
-function setTopSpeed() {            // 0 .. highest speed of any track, smoothed or raw
-  let top = 1;
-  for (const t of T) for (let i = 0; i <= t.last; i++) { top = Math.max(top, t.P[i][4]); if (t.good[i]) top = Math.max(top, t.raw[i]); }
-  const wasTop = +$('fmax').value >= topSpeed;
-  topSpeed = Math.ceil(top);
-  for (const id of ['fmin', 'fmax']) { $(id).max = topSpeed; $(id).step = topSpeed <= 20 ? .5 : 1; }
-  if (wasTop) $('fmax').value = topSpeed;
-}
-setTopSpeed(); $('fmax').value = topSpeed;
-function readFilter(moved) {
-  let a = +$('fmin').value, b = +$('fmax').value;
-  if (a > b) { if (moved === 'fmin') $('fmin').value = a = b; else $('fmax').value = b = a; }   // min never above max
-  fLo = a; fHi = b;
-  $('omin').value = $('omin').textContent = `${a} km/h`; $('omax').value = $('omax').textContent = `${b} km/h`;
-  $('fmin').setAttribute('aria-valuetext', `${a} kilometres per hour`); $('fmax').setAttribute('aria-valuetext', `${b} kilometres per hour`);
-  if (!pending) pending = requestAnimationFrame(() => { pending = 0; refilter(); });
-}
-// A point passes when its speed is in range and, in a UBX track, its RTK solution is good enough
+// ---- RTK filter: in a UBX log, only points with a good enough RTK solution are in colour; the
+// rest of its line is grey. Points of GPX and CSV tracks always pass. Redraws only the coloured parts.
 let carrMin = 0;                       // 0 all, 1 float + fixed, 2 fixed only
 function refilter() {
   for (const t of [...T, ...passes]) {
-    if (!t.v) { t.v = Float64Array.from(t.P, r => r[4]); t.sol = Int8Array.from(t.P, r => r[CARR] ?? -1); }   // rows never change these
-    const v = t.v, sol = t.sol;
-    for (let i = 0; i <= t.last; i++) t.ok[i] = v[i] >= fLo && v[i] <= fHi && (sol[i] < 0 || sol[i] >= carrMin);
+    if (!t.sol) t.sol = Int8Array.from(t.P, r => r[CARR] ?? -1);      // rows never change this
+    for (let i = 0; i <= t.last; i++) t.ok[i] = t.sol[i] < 0 || t.sol[i] >= carrMin;
   }
   paintFilter();
 }
-// A stretch from point i to i + 1 is in colour if both points pass and a line joins them
+// A stretch from point i to i + 1 is in colour if both points pass and a line joins them. Each
+// track's line in the list says how far and how long it recorded, or, with an RTK filter on, how
+// far and how long it had that solution. Recording gaps don't count.
 function paintFilter() {
   let any = false;
+  const kind = carrMin ? ' with ' + (carrMin > 1 ? 'RTK fixed' : 'RTK float or fixed') : '';
   for (const t of items()) {
-    let m = 0, s = 0;
+    let m = 0, s = 0, has = false;
     const runs = [], n = t.last, onMap = t.ll && t.on;
     if (!t.litMask || t.litMask.length !== n) t.litMask = new Uint8Array(Math.max(0, n));
     const lit = t.litMask;
     for (let i = 0; i < n; i++) {
       if (!(lit[i] = t.join[i] && t.ok[i] && t.ok[i + 1])) continue;
       const a = t.P[i], b = t.P[i + 1];
-      m += b[3] - a[3]; s += b[2] - a[2];
+      m += b[3] - a[3]; s += b[2] - a[2]; has = true;
       if (!onMap) continue;
       if (!i || !lit[i - 1]) runs.push([t.ll[i]]);
       // a run's own ends are exact; in between, only the points the map line keeps
       if (t.keep[i + 1] || !(t.join[i + 1] && t.ok[i + 1] && t.ok[i + 2])) runs.at(-1).push(t.ll[i + 1]);
     }
-    if (t.on && runs.length) any = true;
-    if (!t.pass) t.st.textContent = `${(m / 1000).toFixed(1)} km, ${Math.round(s / 60)} min in range`;
+    if (t.on && has) any = true;
+    if (!t.pass) t.st.textContent = `${(m / 1000).toFixed(1)} km, ${Math.round(s / 60)} min${t.rx ? kind : ''}`;
     if (onMap) t.lit.setLatLngs(runs);
     for (const c of charts) { const p = !c.fig.hidden && c.lines && c.lines.get(t); if (p) p.setAttribute('d', pathD(c, t, lit)); }
   }
   $('fnone').hidden = any || !shown().length;
 }
-$('fmin').addEventListener('input', () => readFilter('fmin'));
-$('fmax').addEventListener('input', () => readFilter('fmax'));
-$('freset').onclick = () => { $('fmin').value = 0; $('fmax').value = topSpeed; readFilter(); };
 document.querySelectorAll('#fcarr button').forEach(b => b.onclick = () => {
   carrMin = +b.dataset.c;
   document.querySelectorAll('#fcarr button').forEach(o => o.setAttribute('aria-pressed', o === b));
@@ -930,10 +940,11 @@ function heading(t, idx, d, o) {
   const [ax, ay] = toXY(a[0], a[1], o), [bx, by] = toXY(b[0], b[1], o), len = Math.hypot(bx - ax, by - ay) || 1;
   return [(bx - ax) / len, (by - ay) / len];
 }
+// Files left out are searched too, but only so that their passes keep their colours: the other
+// passes look the same whether a file is left out or not. Their passes are dropped at the end.
 function findPasses() {
   const o = spot.at, R = spot.radius, found = [];
-  const order = [...T.filter(t => t.on), ...T.filter(t => !t.on)];   // ticked rides decide the first direction
-  for (const t of order) {
+  for (const t of T) {
     const pieces = new Map();
     for (let i = 0; i <= t.last; i++) if (t.good[i]) { const p = t.piece[i]; if (!pieces.has(p)) pieces.set(p, []); pieces.get(p).push(i); }
     for (const idx of pieces.values()) {
@@ -955,8 +966,10 @@ function findPasses() {
       close();
     }
   }
-  if (!found.length) return {list: [], other: 0};
-  if (!spot.dir) spot.dir = found[0].head;
+  // A new spot takes its direction from the first pass of a ticked ride, else of any ride in use
+  const mine = found.filter(f => f.t.use), first = mine.find(f => f.t.on) || mine[0];
+  if (!spot.dir && first) spot.dir = first.head;
+  if (!spot.dir) return {list: [], other: 0};
   const same = found.filter(f => f.head[0] * spot.dir[0] + f.head[1] * spot.dir[1] > 0);
   const list = [];
   for (const t of T) {
@@ -970,7 +983,6 @@ function findPasses() {
         if (d < hi && next > hi) { rows.push(lerpRow(row(i), row(idx[k + 1]), (hi - d) / (next - d))); break; }
       }
       if (rows.length < 2) return;
-      setAcc(rows);                    // from the pass's own speed, as the Speed chart shows it
       const last = rows.length - 1, full = rows[0][SPOT] <= -spot.before + 1e-6 && rows[last][SPOT] >= spot.after - 1e-6;
       const p = {pass: true, track: t, n: n + 1, name: `${t.name} · pass ${n + 1}`, P: rows, last, i: t.i, ...look(list.length),
         tc: f.tc, D: f.D, idx, full, through: rows[last][2] - rows[0][2], ok: new Uint8Array(rows.length).fill(1), on: false,
@@ -979,7 +991,7 @@ function findPasses() {
       list.push(p);
     });
   }
-  return {list, other: found.length - same.length};
+  return {list: list.filter(p => p.track.use), other: mine.length - same.filter(f => f.t.use).length};
 }
 // Seconds lost to the reference, counted from the spot. After the spot: the time this pass needed
 // from the spot to here, minus the reference's time for the same stretch. Before it: the same from
@@ -1004,7 +1016,13 @@ function setSpot(ll, keepDir) {
   if (!keepDir) spot.dir = null;
   rebuildPasses(true);
 }
-function rebuildPasses(enter) {
+// keep: the same spot, after a file was left out or taken back. The passes keep their ticks and
+// the slider stays. A left-out file's passes are remembered, ticks and reference, so taking the
+// file back brings them back as they were.
+const passTicks = new Map();           // ride and crossing time -> ticked
+function rebuildPasses(enter, keep) {
+  if (!keep) passTicks.clear();
+  else for (const p of passes) passTicks.set(p.i + ':' + p.tc, p.on);
   for (const p of passes) if (p.layer) p.layer.remove();
   const {list, other} = spot.at ? findPasses() : {list: [], other: 0};
   passes = list;
@@ -1016,24 +1034,27 @@ function rebuildPasses(enter) {
     const best = [...mine.filter(p => p.full)].sort((a, b) => a.through - b.through)[0] || moving[0] || mine[0];
     for (const p of mine) p.on = moving.length ? p.atSpot >= 5 : p === best;
   }
+  for (const p of passes) { const on = passTicks.get(p.i + ':' + p.tc); if (on !== undefined) p.on = on; }
   spot.ref = passes.filter(p => p.full).sort((a, b) => a.through - b.through)[0] || passes[0] || null;
-  if (refWanted) {                     // Spot here along the reference: that ride's pass stays the reference
-    const {track, tc} = refWanted, mine = passes.filter(p => p.track === track);
-    if (mine.length) spot.ref = mine.reduce((a, b) => Math.abs(b.tc - tc) < Math.abs(a.tc - tc) ? b : a);
-    refWanted = null;
+  // Spot here along the reference: that ride's pass through the new spot is the reference. keep:
+  // the reference chosen at this spot, while its file is in use.
+  const want = refWanted || (keep ? refChoice : null);
+  if (want) {
+    const mine = passes.filter(p => p.track === want.track);
+    if (mine.length) spot.ref = mine.reduce((a, b) => Math.abs(b.tc - want.tc) < Math.abs(a.tc - want.tc) ? b : a);
   }
+  if (!keep || !refChoice) refChoice = spot.ref && {track: spot.ref.track, tc: spot.ref.tc};
+  refWanted = null;
   passes.forEach(makeLayers);
   computeGaps(); refilter();
   renderPasses(); drawSpotMark(); saveHash();
-  const n = passes.length;
-  $('sstat').textContent = !spot.at ? 'Pick a spot to compare every pass through it, lined up by distance.'
-    : (n ? `${n} pass${n > 1 ? 'es' : ''} through this spot in the arrow's direction.` : `No ride passes within ${spot.radius} m of this spot in the arrow's direction.`)
-      + (other ? ` ${other} more go${other > 1 ? '' : 'es'} the other way: use Flip direction.` : '');
+  otherWay = other;
+  $('sflip').title = !spot.at ? '' : other ? `Compare the ${other} pass${other > 1 ? 'es' : ''} going the other way` : 'No pass goes the other way';
   $('mspot').disabled = !spot.at; $('sflip').disabled = $('sclear').disabled = !spot.at;
   $('mspot').title = spot.at ? 'Compare passes at the spot' : 'Set a spot first';
   if (enter && mode !== SPOT && spot.at) setMode(SPOT);
   else if (mode === SPOT && !spot.at) setMode(TIME);
-  else refresh(mode === SPOT ? 0 : cur);
+  else refresh(mode === SPOT && !keep ? 0 : cur);
 }
 function renderPasses() {
   $('passes').replaceChildren();
@@ -1044,7 +1065,7 @@ function renderPasses() {
     const ref = document.createElement('label'), radio = document.createElement('input');
     ref.className = 'ref'; radio.type = 'radio'; radio.name = 'ref'; radio.checked = p === spot.ref;
     radio.setAttribute('aria-label', 'Use ' + p.name + ' as the reference');
-    radio.addEventListener('change', () => { spot.ref = p; computeGaps(); refresh(cur); });
+    radio.addEventListener('change', () => { spot.ref = p; refChoice = {track: p.track, tc: p.tc}; computeGaps(); refresh(cur); });
     ref.append(radio, 'reference');
     p.st.replaceChildren(info, ref);
   }
@@ -1091,14 +1112,6 @@ $('shere').onclick = () => {
   const lead = shown()[0];
   if (lead && lead.r) setSpot({lat: lead.r[0], lng: lead.r[1]});
 };
-// Acceleration window: 0 to 10 s in steps of 0.1 s; an emptied box keeps the old value
-$('awin').addEventListener('change', () => {
-  const typed = $('awin').value === '' ? accWin : +$('awin').value;
-  $('awin').value = accWin = Math.min(10, Math.max(0, Math.round((isFinite(typed) ? typed : accWin) * 10) / 10));
-  for (const t of [...T, ...passes]) setAcc(t.P);
-  for (const c of charts) if (c.k === ACC) c.track = yRange(c, T);
-  refresh(cur);
-});
 $('sflip').onclick = () => { if (spot.dir) { spot.dir = [-spot.dir[0], -spot.dir[1]]; rebuildPasses(false); } };
 $('sclear').onclick = () => { spot.at = null; spot.dir = null; rebuildPasses(false); };
 // Before, After and Radius go down to 1 cm, in steps of 1 cm: RTK logs are that precise. Their arrows
@@ -1108,7 +1121,7 @@ for (const [id, key, lo, hi] of [['sbefore', 'before', .01, 5000], ['safter', 'a
     const typed = $(id).value === '' ? spot[key] : +$(id).value;     // an emptied box keeps the old value
     const v = Math.min(hi, Math.max(lo, Math.round((isFinite(typed) ? typed : spot[key]) * 100) / 100));
     $(id).value = spot[key] = v;
-    if (key === 'jump') { T.forEach(cleanTrack); setTopSpeed(); readFilter(); }
+    if (key === 'jump') T.forEach(cleanTrack);
     if (spot.at) rebuildPasses(false);
   });
 }
@@ -1187,7 +1200,10 @@ function refresh(v) {                            // something ticked or changed:
   for (const t of items()) t.li.classList.toggle('off', !t.on);
   place();
   $('empty').hidden = on.length > 0;
-  $('empty').textContent = mode !== SPOT ? 'Tick a track to see it' : passes.length ? 'Tick a pass to see it' : 'No passes to show: try a bigger radius or Flip direction';
+  $('empty').textContent = !used().length ? 'Every file is left out: tick one on the timeline at the top'
+    : mode !== SPOT ? 'Tick a track to see it' : passes.length ? 'Tick a pass to see it'
+    : `No ride passes within ${spot.radius} m of the spot in the arrow's direction: try a bigger radius`
+      + (otherWay ? `, or Flip direction (${otherWay} go${otherWay > 1 ? '' : 'es'} the other way)` : '');
   for (const id of ['slider', 'play', 'bstop', 'bback', 'bfwd']) $(id).disabled = !on.length;
   const home = mode === SPOT ? 'Stop: back to the spot' : 'Stop: back to the start';
   $('bstop').setAttribute('aria-label', home); $('bstop').title = home;
@@ -1230,7 +1246,7 @@ function step(dir) {
 }
 $('bback').onclick = () => step(-1);
 $('bfwd').onclick = () => step(1);
-readFilter(); ticked();
+ticked();
 // A link ending in #spot=lat,lon,bearing,before,after,radius,jump opens straight on that spot
 function openHash(fit) {
   if (location.hash === hashSaved) return;       // our own replaceState, not a new link
@@ -1241,7 +1257,7 @@ function openHash(fit) {
   const lim = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   Object.assign(spot, {before: lim(before, .01, 5000), after: lim(after, .01, 5000), radius: lim(radius, .01, 200), jump: lim(jump, 10, 400)});
   for (const [id, k] of [['sbefore', 'before'], ['safter', 'after'], ['sradius', 'radius'], ['sjump', 'jump']]) $(id).value = spot[k];
-  if (spot.jump !== 60) { T.forEach(cleanTrack); setTopSpeed(); readFilter(); }
+  if (spot.jump !== 60) T.forEach(cleanTrack);
   if (m[3] !== '') spot.dir = [Math.sin(deg * rad), Math.cos(deg * rad)];
   setSpot({lat, lng}, m[3] !== '');
   if (fit && map && passes.length) map.fitBounds(L.featureGroup(passes.map(p => p.faded)).getBounds(), {padding: [18, 18]});

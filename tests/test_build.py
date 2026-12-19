@@ -485,7 +485,8 @@ class Names(Folder):
     def test_template_has_placeholders(self):
         template = (build.HERE / "template.html").read_text(encoding="utf-8")
         self.assertEqual(template.count("__DATA__"), 1)
-        self.assertGreaterEqual(template.count("__TITLE__"), 2)
+        self.assertEqual(template.count("__TITLE__"), 1)    # the browser tab's title; the page shows none
+        self.assertIn("<title>__TITLE__</title>", template)
         self.assertIn("textContent = t.name", template)
         self.assertNotIn("innerHTML = t.name", template)
 
