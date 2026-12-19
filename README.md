@@ -37,8 +37,9 @@ commas all work, and the height may be missing. A `.ubx` file is a u-blox receiv
   cut), and its labels are clock times with the date where a new day begins. Time recorded only
   by a file left out on the timeline is cut out too.
 - **Layout:** the [timeline](#timeline) runs across the top. Under it come the tick boxes for
-  the [receiver data](#u-blox-receiver-logs-ubx) charts (when a UBX log is shown) and the
-  Time / Distance / Spot switch. The page shows no title; it stays only in the browser tab.
+  the [receiver data](#u-blox-receiver-logs-ubx) charts (when a UBX log is shown), the
+  Time / Distance / Spot switch, the [Hints](#hints) box and the [EN | FI](#language) switch.
+  The page shows no title; it stays only in the browser tab.
   Where there's no room for the boxes beside the switch (under 600 px), they go on a line of
   their own under it. On a wide screen (1000 px or more), the charts fill
   the left half. The right half has the map, three quarters of its width, with the spot and
@@ -48,6 +49,45 @@ commas all work, and the height may be missing. A `.ubx` file is a u-blox receiv
   A narrower screen, like a phone, shows one column: the map, the charts, the track list, then
   the spot and RTK controls. The speed and height charts are twice as tall as the receiver
   charts. Each chart's title has its unit.
+
+## Hints
+Rest the mouse on a control and, after half a second, a small box under it says what the
+control is, what it does and how to use it. Every control has one: the Time / Distance / Spot
+switch, the receiver data tick boxes, the file boxes on the timeline, the spot buttons and
+fields, the RTK buttons, each row of the track and pass lists and its *reference* button, the
+play buttons, the slider, the map's zoom buttons and the language switch. The map itself and the
+charts have none, so nothing covers them.
+
+- A hint fits the moment: the slider's hint says what it measures in the mode you are in, and
+  a button that is greyed out says what it needs first, such as "Set a spot first".
+- Move straight on to the next control and its hint opens at once. A click, a key, scrolling
+  or moving away closes it; a control you just clicked shows no hint until the mouse leaves it.
+- Tab to a control with the keyboard and its hint opens too.
+- Untick **Hints** at the top right and they stop. The browser remembers this for your next
+  visit to the page.
+- Some hover text isn't help, so it shows even with Hints off: a track's or pass's full name in
+  the list, how many passes go the other way on *Flip direction*, and the timeline's names and
+  clock times.
+- Phones have no mouse to rest on a control, so they show no hints and no Hints box.
+
+## Language
+**EN | FI** at the top right switches the page between English and Finnish: the buttons and
+fields, the lists and readouts, the chart titles and axes, the messages and the hints. Finnish
+writes decimals with a comma and dates as day and month (12,4 km on 15.12.); English with a
+point and a short month (12.4 km on 15 Dec).
+
+- On the first visit the page follows the browser: Finnish if the browser's language is
+  Finnish, English otherwise. Once you choose, the browser remembers your choice.
+- Switching changes only the words. The mode, the spot, the ticks and the slider's place stay
+  as they were.
+- Passes are named in the page's language: "ride · pass 3" or "ride · ohitus 3".
+- The receiver's own names stay in English in both languages: the Receiver data (UBX) tick
+  boxes and their charts' titles (RTK solution, Horizontal accuracy, pDOP, Course arrow on the
+  map and the rest), and the RTK solutions float and fixed (in Finnish the RTK buttons read
+  Kaikki, Float + fixed and Vain fixed). The hints of those tick boxes are in Finnish, and so is
+  the key under the correction-age chart.
+- These never change: file names, the browser tab's title (`--title`) and the map's
+  © OpenStreetMap credit.
 
 ## Timeline
 A thin band at the top of the page shows every recording's height against the clock. It stays
@@ -120,7 +160,7 @@ points a second. More than 1 s without a point is a recording gap (with slow log
   track list says "RTK fixed", "RTK float" or "no RTK" at the slider's moment. The buttons
   *All*, *Float + fixed* and *Fixed only*, beside the map under the spot controls, choose which
   points are in colour: with *Fixed only* or *Float + fixed*, the rest of the line turns grey on
-  the map and in the charts. *All* colours every point. Hover a button to see what it does.
+  the map and in the charts. *All* colours every point.
   With *Fixed only* or *Float + fixed*, the line under a UBX track's name
   says how far and how long it had that solution, for example "3.1 km, 9 min with RTK fixed".
 - **Course arrow:** the track's dot on the map becomes an arrow pointing along the course.

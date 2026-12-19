@@ -490,6 +490,36 @@ class Names(Folder):
         self.assertIn("textContent = t.name", template)
         self.assertNotIn("innerHTML = t.name", template)
 
+    def test_template_help_goes_through_the_hints(self):
+        template = (build.HERE / "template.html").read_text(encoding="utf-8")
+        # Hover help is in the hint box, which the Hints box turns off: no control may carry the
+        # browser's own tooltip as well, or it would still show (and show twice with hints on).
+        self.assertNotRegex(template, r'\stitle=["\']')
+        self.assertNotIn(".title =", template)
+        self.assertIn('<div id="tip" role="tooltip" hidden></div>', template)
+        self.assertIn('id="hints" checked', template)
+        self.assertIn("e.textContent = s", template)    # hint text goes in as text: names come from filenames
+
+    def test_template_texts_are_in_the_language_table(self):
+        template = (build.HERE / "template.html").read_text(encoding="utf-8")
+        a = template.index("const TX = {")
+        table = template[a:template.index("\n};", a)]
+        keys = set(re.findall(r"(?m)(?:^\s+|,\s)([A-Za-z]\w*): \[", table))
+        english = {k: v.replace("\\'", "'") for k, v in re.findall(r"\b(\w+): \['((?:[^'\\]|\\.)*)', '", table)}
+        self.assertGreater(len(keys), 100)
+        # The page's own elements: each names its text, and holds the English until the script runs
+        named = re.findall(r'data-tx="(\w+)"[^>]*>([^<]*)<', template)
+        self.assertGreater(len(named), 15)
+        for key, text in named:
+            self.assertEqual(text, english.get(key), key)
+        labels = re.findall(r'aria-label="([^"]*)"[^>]*?data-tx-aria="(\w+)"', template)
+        self.assertEqual(len(labels), template.count("data-tx-aria="))
+        for text, key in labels:
+            self.assertEqual(text, english.get(key), key)
+        # and every text the script asks for by name
+        for key in re.findall(r"\btx\('(\w+)'", template):
+            self.assertIn(key, keys)
+
 
 if __name__ == "__main__":
     unittest.main()

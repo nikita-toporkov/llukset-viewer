@@ -28,6 +28,20 @@ header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom
 .mode button{border:0;background:var(--surface);color:var(--ink2);font:inherit;font-size:.9rem;padding:9px 12px;cursor:pointer}
 .mode button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--c1);outline-offset:-2px}
+/* Hints: the Hints box at the top right turns them on and off; phones, with no mouse to rest on a
+   control, don't show it. #tip is the box that explains a control: under it, or over it near the
+   bottom of the window. It never takes a click. */
+.hints{display:inline-flex;align-items:center;gap:5px;min-height:24px;font-size:.8rem;color:var(--ink2);cursor:pointer;flex:none}
+.hints input{width:15px;height:15px;margin:0;accent-color:var(--ink);cursor:pointer}
+@media(hover:none){.hints{display:none}}
+/* Language: EN | FI, after Hints; it stays on phones */
+.lang{display:flex;border:1px solid var(--axis);border-radius:6px;overflow:hidden;flex:none}
+.lang button{border:0;background:var(--surface);color:var(--ink2);font:inherit;font-size:.75rem;padding:4px 7px;cursor:pointer}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+#tip{position:fixed;z-index:20;left:0;top:0;max-width:min(300px,calc(100vw - 12px));padding:7px 10px;border-radius:8px;background:var(--ink);color:var(--surface);font-size:.8rem;line-height:1.35;box-shadow:0 2px 10px rgb(0 0 0/.25);pointer-events:none}
+#tip b,#tip span{display:block}
+#tip b{margin-bottom:2px}
+#tip .info:not(:first-child){margin-top:5px;opacity:.85}
 #map{height:34vh;min-height:200px;border-radius:8px;background:var(--grid);z-index:0}
 #note,#empty{font-size:.85rem;color:var(--ink2);margin:6px 0 0}
 #empty{font-size:1rem;color:var(--ink)}
@@ -147,39 +161,42 @@ figure svg text{fill:var(--ink2);font-size:12px;font-variant-numeric:tabular-num
 </style>
 </head>
 <body>
-<div id="strip" hidden><div class="tl"><svg id="tlbase" role="img" aria-label="Timeline: the height of each recording against the clock"></svg><svg id="tlwin" class="lay" aria-hidden="true"></svg><svg id="tlcur" class="lay" aria-hidden="true"></svg></div></div>
+<div id="strip" hidden><div class="tl"><svg id="tlbase" role="img" aria-label="Timeline: the height of each recording against the clock" data-tx-aria="aTimeline"></svg><svg id="tlwin" class="lay" aria-hidden="true"></svg><svg id="tlcur" class="lay" aria-hidden="true"></svg></div></div>
 <main>
 <header>
-<fieldset id="xsel" class="xsel" hidden><legend>Receiver data (UBX)</legend><div class="row" id="xboxes"></div></fieldset>
-<div class="mode" role="group" aria-label="Horizontal axis"><button data-m="17" aria-pressed="true">Time</button><button data-m="3" aria-pressed="false">Distance</button><button data-m="7" aria-pressed="false" id="mspot" disabled title="Set a spot first">Spot</button></div></header>
+<fieldset id="xsel" class="xsel" lang="en" hidden><legend>Receiver data (UBX)</legend><div class="row" id="xboxes"></div></fieldset>
+<div class="mode" role="group" aria-label="Horizontal axis" data-tx-aria="aAxis"><button data-m="17" aria-pressed="true" data-tx="time">Time</button><button data-m="3" aria-pressed="false" data-tx="dist">Distance</button><button data-m="7" aria-pressed="false" id="mspot" disabled data-tx="spot">Spot</button></div>
+<label class="hints" id="lhints"><input type="checkbox" id="hints" checked><span data-tx="hints">Hints</span></label>
+<div class="lang" role="group" aria-label="Language" data-tx-aria="aLang"><button type="button" data-l="en" lang="en" aria-pressed="true">EN</button><button type="button" data-l="fi" lang="fi" aria-pressed="false">FI</button></div></header>
 <div class="side">
 <div class="top"><div id="map"></div>
 <div class="ctl">
-<fieldset class="spot"><legend>Compare passes at a spot</legend>
-<div class="row"><button id="spick" type="button" aria-pressed="false">Set spot on map</button><button id="shere" type="button">Spot here</button><button id="sflip" type="button" disabled>Flip direction</button><button id="sclear" type="button" disabled>Clear</button></div>
-<div class="row nums"><label>Before <input id="sbefore" type="number" min="0" max="5000" step="5" value="10"> m</label><label>After <input id="safter" type="number" min="0" max="5000" step="5" value="70"> m</label><label>Radius <input id="sradius" type="number" min="0" max="200" step="0.05" value="0.5"> m</label><label id="ljump">Ignore jumps over <input id="sjump" type="number" min="10" max="400" step="5" value="60"> km/h</label></div>
+<fieldset class="spot"><legend data-tx="spotTitle">Compare passes at a spot</legend>
+<div class="row"><button id="spick" type="button" aria-pressed="false" data-tx="setSpot">Set spot on map</button><button id="shere" type="button" data-tx="spotHere">Spot here</button><button id="sflip" type="button" disabled data-tx="flip">Flip direction</button><button id="sclear" type="button" disabled data-tx="clear">Clear</button></div>
+<div class="row nums"><label><span data-tx="before">Before</span> <input id="sbefore" type="number" min="0" max="5000" step="5" value="10"> m</label><label><span data-tx="after">After</span> <input id="safter" type="number" min="0" max="5000" step="5" value="70"> m</label><label><span data-tx="radius">Radius</span> <input id="sradius" type="number" min="0" max="200" step="0.05" value="0.5"> m</label><label id="ljump"><span data-tx="jump">Ignore jumps over</span> <input id="sjump" type="number" min="10" max="400" step="5" value="60"> km/h</label></div>
 </fieldset>
-<fieldset class="carr" id="fcarr" aria-label="RTK solution: which points show in colour" hidden>
-<div class="row"><button type="button" data-c="0" aria-pressed="true" title="Every point in colour">All</button><button type="button" data-c="1" aria-pressed="false" title="In colour: only points with an RTK float or fixed solution">Float + fixed</button><button type="button" data-c="2" aria-pressed="false" title="In colour: only points with an RTK fixed solution">Fixed only</button></div>
-<p id="fnone" role="status" hidden>No point shown has this RTK solution, so the routes stay grey.</p>
+<fieldset class="carr" id="fcarr" aria-label="RTK solution: which points show in colour" data-tx-aria="aRtk" hidden>
+<div class="row"><button type="button" data-c="0" aria-pressed="true" data-tx="rtkAll">All</button><button type="button" data-c="1" aria-pressed="false">Float + fixed</button><button type="button" data-c="2" aria-pressed="false" data-tx="rtkFixed">Fixed only</button></div>
+<p id="fnone" role="status" hidden data-tx="fnone">No point shown has this RTK solution, so the routes stay grey.</p>
 </fieldset>
 </div></div>
 <p id="note" hidden></p><p id="empty" role="status" hidden>Tick a track to see it</p>
-<div id="panel"><ul id="tracks" class="list" aria-label="Tracks"></ul><ul id="passes" class="list" aria-label="Passes through the spot" hidden></ul></div>
+<div id="panel"><ul id="tracks" class="list" aria-label="Tracks" data-tx-aria="aTracks"></ul><ul id="passes" class="list" aria-label="Passes through the spot" data-tx-aria="aPasses" hidden></ul></div>
 </div>
 <div class="plots">
-<figure class="big"><figcaption><span id="ls">Speed (km/h)</span><b id="vs"></b></figcaption><div class="plot"><svg id="cs" role="img" aria-label="Speed along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
-<figure class="big" id="fh"><figcaption><span>Height (m)</span><b id="vh"></b></figcaption><div class="plot"><svg id="ch" role="img" aria-label="Height along the tracks"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
-<figure id="fg" hidden><figcaption><span>Time lost to reference (s) <small>(counted from the spot; below 0 = gained)</small></span><b id="vg"></b></figcaption><div class="plot"><svg id="cg" role="img" aria-label="Seconds lost or gained against the reference pass, counted from the spot"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
+<figure class="big"><figcaption><span id="ls">Speed (km/h)</span><b id="vs"></b></figcaption><div class="plot"><svg id="cs" role="img" aria-label="Speed along the tracks" data-tx-aria="aSpeed"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
+<figure class="big" id="fh"><figcaption><span data-tx="height">Height (m)</span><b id="vh"></b></figcaption><div class="plot"><svg id="ch" role="img" aria-label="Height along the tracks" data-tx-aria="aHeight"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
+<figure id="fg" hidden><figcaption><span><span data-tx="gapTitle">Time lost to reference (s)</span> <small data-tx="gapNote">(counted from the spot; below 0 = gained)</small></span><b id="vg"></b></figcaption><div class="plot"><svg id="cg" role="img" aria-label="Seconds lost or gained against the reference pass, counted from the spot" data-tx-aria="aGap"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div></figure>
 <div id="xfigs"></div>
-<div class="bar"><div class="keys" role="group" aria-label="Playback">
-<button id="bstop" type="button" aria-label="Stop: back to the start" title="Stop: back to the start"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1"/></svg></button>
-<button id="bback" type="button" aria-label="One epoch back" title="One epoch back"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="2.2" height="10"/><path d="M14 3v10L5.5 8z"/></svg></button>
+<div class="bar"><div class="keys" role="group" aria-label="Playback" data-tx-aria="aPlayback">
+<button id="bstop" type="button" aria-label="Stop: back to the start"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="1"/></svg></button>
+<button id="bback" type="button" aria-label="One epoch back" data-tx-aria="back"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="2.2" height="10"/><path d="M14 3v10L5.5 8z"/></svg></button>
 <button id="play" type="button" aria-label="Play">▶</button>
-<button id="bfwd" type="button" aria-label="One epoch forward" title="One epoch forward"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3v10l8.5-5z"/><rect x="11.8" y="3" width="2.2" height="10"/></svg></button>
-</div><input id="slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Time or distance from the start"><div id="where"><span id="wt"></span><span id="wd"></span></div></div>
+<button id="bfwd" type="button" aria-label="One epoch forward" data-tx-aria="fwd"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3v10l8.5-5z"/><rect x="11.8" y="3" width="2.2" height="10"/></svg></button>
+</div><input id="slider" type="range" min="0" max="1000" step="1" value="0" aria-label="Time or distance from the start" data-tx-aria="aSlider"><div id="where"><span id="wt"></span><span id="wd"></span></div></div>
 </div>
 </main>
+<div id="tip" role="tooltip" hidden></div>
 <script>
 // Each track: {name, start, points, ubx?}. start is the clock time of its first point (Unix
 // seconds, UTC). Each point: [lat, lon, seconds from start, metres, km/h, height, segment]
@@ -215,6 +232,151 @@ const anyRx = T.some(t => t.rx);
 const anyGps = T.some(t => !t.rx);                 // a GPX or CSV track: speed from positions, which can jump
 const used = () => T.filter(t => t.use);           // the files not left out
 const $ = id => document.getElementById(id);
+// Hints (see "Hints" near the end): hint(el, f) gives control el its hint. f() returns {h: heading,
+// b: what it does and how to use it, i: information that isn't help}, made when the hint opens.
+const hintOf = new WeakMap();
+const hint = (el, f) => hintOf.set(el, f);
+
+// ---- Texts: everything the page shows, in English and Finnish side by side. tx(key, ...values)
+// gives a text in the language chosen at the top (EN | FI); num() writes a number with that
+// language's decimal mark. File names, the page title and the receiver's own field names (the UBX
+// tick boxes and their charts' titles) stay as they are in both languages.
+const LANG_KEY = 'gps-track-viewer.lang';
+let LANG = /^fi\b/i.test(globalThis.navigator?.language || '') ? 'fi' : 'en';     // the browser's, until one is chosen
+try { const s = localStorage.getItem(LANG_KEY); if (s === 'en' || s === 'fi') LANG = s; } catch (e) {}
+let LI = +(LANG === 'fi');                     // 0 English, 1 Finnish: the place in each pair below
+const TX = {
+  // the page's own controls and headings (elements in the page name theirs with data-tx and data-tx-aria)
+  time: ['Time', 'Aika'], dist: ['Distance', 'Matka'], spot: ['Spot', 'Kohta'], hints: ['Hints', 'Vihjeet'],
+  spotTitle: ['Compare passes at a spot', 'Vertaa ohituksia kohdassa'],
+  setSpot: ['Set spot on map', 'Valitse kohta kartalta'], pickNow: ['Click the map…', 'Napsauta karttaa…'],
+  spotHere: ['Spot here', 'Kohta tähän'], flip: ['Flip direction', 'Käännä suunta'], clear: ['Clear', 'Poista'],
+  before: ['Before', 'Ennen'], after: ['After', 'Jälkeen'], radius: ['Radius', 'Säde'], jump: ['Ignore jumps over', 'Ohita hypyt yli'],
+  rtkAll: ['All', 'Kaikki'], rtkFixed: ['Fixed only', 'Vain fixed'], rtkSol: ['RTK solution', 'RTK-ratkaisu'],
+  fnone: ['No point shown has this RTK solution, so the routes stay grey.', 'Yhdelläkään näytetyllä pisteellä ei ole tätä RTK-ratkaisua, joten reitit pysyvät harmaina.'],
+  speed: ['Speed (km/h)', 'Nopeus (km/h)'], speedRaw: ['Speed, raw (km/h)', 'Nopeus, suodattamaton (km/h)'], height: ['Height (m)', 'Korkeus (m)'],
+  gapTitle: ['Time lost to reference (s)', 'Aikaero vertailuun (s)'],
+  gapNote: ['(counted from the spot; below 0 = gained)', '(kohdasta laskien; alle 0 = aikaa voitettu)'],
+  refLabel: ['reference', 'vertailu'], pass: ['pass', 'ohitus'],
+  zoomIn: ['Zoom in', 'Lähennä'], zoomOut: ['Zoom out', 'Loitonna'],
+  // names for screen readers
+  aTimeline: ['Timeline: the height of each recording against the clock', 'Aikajana: kunkin tallenteen korkeus kellonajan mukaan'],
+  aAxis: ['Horizontal axis', 'Vaaka-akseli'], aLang: ['Language', 'Kieli'],
+  aRtk: ['RTK solution: which points show in colour', 'RTK-ratkaisu: mitkä pisteet näkyvät värillisinä'],
+  aTracks: ['Tracks', 'Jäljet'], aPasses: ['Passes through the spot', 'Kohdan ohitukset'],
+  aSpeed: ['Speed along the tracks', 'Nopeus jälkien varrella'], aHeight: ['Height along the tracks', 'Korkeus jälkien varrella'],
+  aGap: ['Seconds lost or gained against the reference pass, counted from the spot', 'Vertailuohitukseen nähden hävityt tai voitetut sekunnit kohdasta laskien'],
+  along: [n => `${n} along the tracks`, n => `${n} jälkien varrella`],
+  aPlayback: ['Playback', 'Toisto'], back: ['One epoch back', 'Epookki taaksepäin'], fwd: ['One epoch forward', 'Epookki eteenpäin'],
+  stopStart: ['Stop: back to the start', 'Pysäytä: takaisin alkuun'], stopSpot: ['Stop: back to the spot', 'Pysäytä: takaisin kohtaan'],
+  play: ['Play', 'Toista'], pause: ['Pause', 'Tauko'],
+  aSlider: ['Time or distance from the start', 'Aika tai matka alusta'], nothingTicked: ['Nothing ticked', 'Mitään ei ole valittu'],
+  useFile: [n => `Use ${n}`, n => `Käytä tiedostoa ${n}`], useRef: [n => `Use ${n} as the reference`, n => `Käytä vertailuna: ${n}`],
+  // the lists, the readout under the slider and the charts' axes
+  notYet: ['not yet', 'ei vielä'], finished: ['finished', 'päättynyt'], ended: ['ended', 'päättynyt'],
+  noHeight: ['no height', 'ei korkeutta'], noRtk: ['no RTK', 'ei RTK:ta'],
+  withFixed: [' with RTK fixed', ' RTK fixed -ratkaisulla'], withFloatFixed: [' with RTK float or fixed', ' RTK float- tai fixed-ratkaisulla'],
+  throughWindow: [s => `${s} through the window`, s => `${s} ikkunan läpi`], partial: ['partial', 'osittainen'],
+  speedAtSpot: [v => `${v} km/h at the spot`, v => `${v} km/h kohdassa`],
+  atSpot: ['at the spot', 'kohdassa'], fromSpot: [s => `${s} from the spot`, s => `${s} kohdasta`], spotAxis: ['spot', 'kohta'],
+  of: ['of ', '/ '],
+  // messages
+  allLeftOut: ['Every file is left out: tick one on the timeline at the top', 'Kaikki tiedostot on jätetty pois: valitse jokin ylhäällä aikajanalla'],
+  tickTrack: ['Tick a track to see it', 'Valitse jälki, niin näet sen'], tickPass: ['Tick a pass to see it', 'Valitse ohitus, niin näet sen'],
+  noPass: [r => `No ride passes within ${r} m of the spot in the arrow's direction: try a bigger radius`,
+           r => `Mikään ajo ei kulje ${r} m:n säteellä kohdasta nuolen suuntaan: kokeile suurempaa sädettä`],
+  orFlip: [n => `, or Flip direction (${n} go${n > 1 ? '' : 'es'} the other way)`,
+           n => `, tai Käännä suunta (${n} ${n > 1 ? 'ohitusta' : 'ohitus'} kulkee toiseen suuntaan)`],
+  noTiles: ['The map background could not load here. The tracks still work.', 'Karttapohja ei latautunut. Jäljet toimivat silti.'],
+  noLeaflet: ['The map library could not load. The charts still work.', 'Karttakirjasto ei latautunut. Kaaviot toimivat silti.'],
+  corrKey: ['Codes: 0 none · 1 under 1 s · 2 1–2 s · 3 2–5 s · 4 5–10 s · 5 10–15 s · 6 15–20 s · 7 20–30 s · 8 30–45 s · 9 45–60 s · 10 60–90 s · 11 90–120 s · 12 and above: 120 s or more',
+            'Koodit: 0 ei korjausta · 1 alle 1 s · 2 1–2 s · 3 2–5 s · 4 5–10 s · 5 10–15 s · 6 15–20 s · 7 20–30 s · 8 30–45 s · 9 45–60 s · 10 60–90 s · 11 90–120 s · 12 ja yli: 120 s tai enemmän'],
+  // hints: what each control is, what it does and how to use it
+  hintsB: ['Boxes like this one: rest the mouse on a control to see what it is, what it does and how to use it. Untick to turn them off; this browser remembers your choice.',
+           'Tällaiset ruudut: pidä hiirtä säätimen päällä, niin näet, mikä se on, mitä se tekee ja miten sitä käytetään. Poista valinta, niin vihjeet eivät näy; selain muistaa valintasi.'],
+  toEn: ['Shows the page in English. This browser remembers the choice.', 'Näyttää sivun englanniksi. Selain muistaa valinnan.'],
+  toFi: ['Shows the page in Finnish. This browser remembers the choice.', 'Näyttää sivun suomeksi. Selain muistaa valinnan.'],
+  timeB: ['The charts and the slider run on the clock, as the timeline does, so tracks recorded at the same time move together.',
+          'Kaaviot ja liukusäädin kulkevat kellonajan mukaan kuten aikajana, joten samaan aikaan tallennetut jäljet liikkuvat yhdessä.'],
+  distB: ['The charts and the slider run on the distance from each track\'s own start.', 'Kaaviot ja liukusäädin kulkevat matkan mukaan kunkin jäljen omasta alusta laskien.'],
+  spotB: ['Compares every pass through the spot, lined up metre by metre: the charts run from Before to After it, and the list shows the passes.',
+          'Vertaa kaikkia kohdan ohituksia metri metriltä rinnakkain: kaaviot ulottuvat Ennen-arvosta Jälkeen-arvoon, ja luettelossa näkyvät ohitukset.'],
+  toSwitch: [' Click to switch to it.', ' Vaihda siihen napsauttamalla.'],
+  setFirst: [' Set a spot first: Set spot on map or Spot here.', ' Valitse ensin kohta: Valitse kohta kartalta tai Kohta tähän.'],
+  rtkAllB: ['Click to show every point of the UBX tracks in colour, on the map and in the charts.', 'Napsauta, niin UBX-jälkien kaikki pisteet näkyvät värillisinä kartalla ja kaavioissa.'],
+  rtkFfB: ['Click to keep in colour only the points with an RTK float or fixed solution: the rest of each UBX line turns grey, on the map and in the charts. Under each UBX track\'s name: how far and how long it had that solution.',
+           'Napsauta, niin värillisinä näkyvät vain pisteet, joilla on RTK float- tai fixed-ratkaisu: muu osa UBX-viivoista muuttuu harmaaksi kartalla ja kaavioissa. Kunkin UBX-jäljen nimen alla: kuinka pitkän matkan ja ajan sillä oli tämä ratkaisu.'],
+  rtkFixB: ['Click to keep in colour only the points with an RTK fixed solution: the rest of each UBX line turns grey, on the map and in the charts. Under each UBX track\'s name: how far and how long it had that solution.',
+            'Napsauta, niin värillisinä näkyvät vain pisteet, joilla on RTK fixed -ratkaisu: muu osa UBX-viivoista muuttuu harmaaksi kartalla ja kaavioissa. Kunkin UBX-jäljen nimen alla: kuinka pitkän matkan ja ajan sillä oli tämä ratkaisu.'],
+  pickB: ['Chooses the spot where the passes are compared: click this, then click the map. The page then switches to Spot mode.',
+          'Valitsee kohdan, jossa ohituksia verrataan: napsauta tätä ja sitten karttaa. Sivu siirtyy sen jälkeen Kohta-tilaan.'],
+  pickNowB: ['Now click the map where the spot should be. Click this button again, or press Esc, to cancel.',
+             'Napsauta nyt karttaa siihen paikkaan, johon kohta tulee. Peru napsauttamalla tätä painiketta uudelleen tai painamalla Esc.'],
+  hereRefB: ['Moves the spot to where the reference pass is at the slider\'s moment, with the arrow along its way. Move the slider, then click: the spot walks along that ride.',
+             'Siirtää kohdan siihen, missä vertailuohitus on liukusäätimen hetkellä, ja nuolen sen kulkusuuntaan. Siirrä liukusäädintä ja napsauta: kohta etenee tuon ajon reittiä pitkin.'],
+  hereB: ['Puts the spot where the first ticked track is at the slider\'s moment. Move the slider to the place, then click.',
+          'Asettaa kohdan siihen, missä ensimmäinen valittu jälki on liukusäätimen hetkellä. Siirrä liukusäädin paikalle ja napsauta.'],
+  tickTrackFirst: [' Tick a track first.', ' Valitse ensin jälki.'], tickPassFirst: [' Tick a pass first.', ' Valitse ensin ohitus.'],
+  flipB: ['Turns the arrow on the map around, to compare the passes going the other way through the spot. Click again to turn it back.',
+          'Kääntää kartan nuolen vastakkaiseen suuntaan, jolloin verrataan kohdan läpi toiseen suuntaan kulkevia ohituksia. Napsauta uudelleen, niin suunta palaa.'],
+  spotFirst: [' Set a spot first.', ' Valitse ensin kohta.'],
+  otherWay: [n => n ? `${n} pass${n > 1 ? 'es go' : ' goes'} the other way` : 'No pass goes the other way',
+             n => n ? `${n} ${n > 1 ? 'ohitusta' : 'ohitus'} kulkee toiseen suuntaan` : 'Yksikään ohitus ei kulje toiseen suuntaan'],
+  clearB: ['Removes the spot and its arrow from the map; Spot mode goes back to Time.', 'Poistaa kohdan ja sen nuolen kartalta; Kohta-tila vaihtuu Aika-tilaan.'],
+  noSpotYet: [' There is no spot yet.', ' Kohtaa ei ole vielä valittu.'],
+  beforeB: ['Where the window starts, in metres before the spot: the left end of the charts in Spot mode. Type a number and press Enter, or use the arrows (5 m a step); the smallest is 0.01 m.',
+            'Mistä ikkuna alkaa, metreinä ennen kohtaa: kaavioiden vasen reuna Kohta-tilassa. Kirjoita luku ja paina Enter tai käytä nuolia (5 m kerrallaan); pienin arvo on 0,01 m.'],
+  afterB: ['Where the window ends, in metres after the spot: the right end of the charts in Spot mode. Type a number and press Enter, or use the arrows (5 m a step); the smallest is 0.01 m.',
+           'Mihin ikkuna päättyy, metreinä kohdan jälkeen: kaavioiden oikea reuna Kohta-tilassa. Kirjoita luku ja paina Enter tai käytä nuolia (5 m kerrallaan); pienin arvo on 0,01 m.'],
+  radiusB: ['How close a ride must come to the spot to count as a pass, in metres: the dashed circle on the map. Type a number and press Enter, or use the arrows (0.05 m a step). Make it bigger if a pass is missing.',
+            'Kuinka lähelle kohtaa ajon on tultava, jotta se lasketaan ohitukseksi, metreinä: katkoviivainen ympyrä kartalla. Kirjoita luku ja paina Enter tai käytä nuolia (0,05 m kerrallaan). Suurenna sädettä, jos jokin ohitus puuttuu.'],
+  jumpB: ['GPX and CSV tracks only: a point that would mean a speed above this is a GPS jump and is skipped. Lower it to skip more jumps; raise it if real points go missing. The arrows step 5 km/h.',
+          'Vain GPX- ja CSV-jäljet: piste, joka tarkoittaisi tätä suurempaa nopeutta, on GPS-hyppy ja jätetään pois. Pienennä arvoa, niin hyppyjä jää pois enemmän; suurenna sitä, jos oikeita pisteitä katoaa. Nuolet muuttavat arvoa 5 km/h kerrallaan.'],
+  stopH: ['Stop', 'Pysäytä'],
+  stopB: ['Stops playing and moves the slider back to the start.', 'Pysäyttää toiston ja siirtää liukusäätimen takaisin alkuun.'],
+  stopSpotB: ['Stops playing and moves the slider back to the spot.', 'Pysäyttää toiston ja siirtää liukusäätimen takaisin kohtaan.'],
+  leadTrack: ['track', 'jäljen'], leadPass: ['pass', 'ohituksen'],      // in "the first ticked …"
+  backB: [k => `Moves the slider to the previous recorded point of the first ticked ${k}; the others follow.`,
+          k => `Siirtää liukusäätimen ensimmäisen valitun ${k} edelliseen tallennettuun pisteeseen; muut seuraavat.`],
+  fwdB: [k => `Moves the slider to the next recorded point of the first ticked ${k}; the others follow.`,
+         k => `Siirtää liukusäätimen ensimmäisen valitun ${k} seuraavaan tallennettuun pisteeseen; muut seuraavat.`],
+  playB: [k => `Plays from the slider's place: the whole axis takes 40 seconds, and the map keeps the first ticked ${k} in view. Click again to pause.`,
+          k => `Toistaa liukusäätimen hetkestä alkaen: koko akseli kestää 40 sekuntia, ja kartta pitää ensimmäisen valitun ${k} näkyvissä. Napsauta uudelleen, niin toisto pysähtyy.`],
+  sliderH: ['Slider', 'Liukusäädin'],
+  sliderB: ['Sets the moment shown on the map, in the charts and on the timeline: drag it.', 'Valitsee hetken, joka näytetään kartalla, kaavioissa ja aikajanalla: vedä sitä.'],
+  sliderTime: [' In Time mode it is a clock time.', ' Aika-tilassa se on kellonaika.'],
+  sliderDist: [' In Distance mode it is the distance from each track\'s start.', ' Matka-tilassa se on matka kunkin jäljen alusta.'],
+  sliderSpot: [' In Spot mode it is the distance from the spot.', ' Kohta-tilassa se on etäisyys kohdasta.'],
+  sliderAlso: [' You can also drag along a chart, or click the map.', ' Voit myös vetää kaaviota pitkin tai napsauttaa karttaa.'],
+  sliderAlsoTl: [' You can also drag along a chart, or click the map or the timeline.', ' Voit myös vetää kaaviota pitkin tai napsauttaa karttaa tai aikajanaa.'],
+  trackTick: ['Tick to show this track on the map and in the charts; untick to hide it. ', 'Valitse, niin jälki näkyy kartalla ja kaavioissa; poista valinta, niin se piiloutuu. '],
+  trackRow: [(rx, f) => `Beside the name: its speed and height at the slider's moment${rx ? ', and its RTK solution' : ''}. Under it: how far and how long it recorded${f ? ' with the RTK solution chosen beside the map' : ''}.`,
+             (rx, f) => `Nimen vieressä: nopeus ja korkeus liukusäätimen hetkellä${rx ? ' sekä RTK-ratkaisu' : ''}. Nimen alla: kuinka pitkän matkan ja ajan se tallensi${f ? ' kartan vieressä valitulla RTK-ratkaisulla' : ''}.`],
+  passRow: [rx => `Tick to show this pass on the map and in the charts; untick to hide it. Beside the name: its speed and its time lost to the reference at the slider's moment${rx ? ', and its RTK solution' : ''}. Under it: its time through the window and its speed at the spot.`,
+            rx => `Valitse, niin ohitus näkyy kartalla ja kaavioissa; poista valinta, niin se piiloutuu. Nimen vieressä: nopeus ja aikaero vertailuun liukusäätimen hetkellä${rx ? ' sekä RTK-ratkaisu' : ''}. Nimen alla: aika ikkunan läpi ja nopeus kohdassa.`],
+  refThis: ['This pass is the reference. ', 'Tämä ohitus on vertailu. '], refClick: ['Click to make this pass the reference. ', 'Napsauta, niin tästä ohituksesta tulee vertailu. '],
+  refB: ['The Time lost to reference chart shows how far each other pass falls behind it (above 0) or gains on it (below 0), counted from the spot.',
+         'Aikaero vertailuun -kaavio näyttää, kuinka paljon kukin muu ohitus jää siitä jälkeen (yli 0) tai on sitä edellä (alle 0) kohdasta laskien.'],
+  fileIn: ['This file is in use. Untick to leave it out of everything but the timeline: the track list, the map, the charts, the Time axis and the passes. Its line stays here, grey, so you can tick it back.',
+           'Tiedosto on käytössä. Poista valinta, niin se jätetään pois kaikesta paitsi aikajanalta: jälkiluettelosta, kartalta, kaavioista, Aika-akselilta ja ohituksista. Sen viiva jää tähän harmaana, joten voit valita sen takaisin.'],
+  fileOut: ['This file is left out of the page. Tick to take it back as it was.', 'Tiedosto on jätetty pois sivulta. Valitse se, niin se palaa ennalleen.'],
+  chartOf: [n => `${n} chart`, n => `${n} -kaavio`],
+  chartTick: [' Tick to show its chart below the speed and height charts; untick to hide it.', ' Valitse, niin sen kaavio näkyy nopeus- ja korkeuskaavioiden alla; poista valinta, niin se piiloutuu.'],
+  aboutCarr: ['The receiver\'s RTK solution at each point: 0 none, 1 float, 2 fixed.', 'Vastaanottimen RTK-ratkaisu kussakin pisteessä: 0 ei ratkaisua, 1 float, 2 fixed.'],
+  aboutHAcc: ['The receiver\'s own estimate of its horizontal position error, in metres.', 'Vastaanottimen oma arvio vaakasijaintinsa virheestä metreinä.'],
+  aboutVAcc: ['The receiver\'s own estimate of its height error, in metres.', 'Vastaanottimen oma arvio korkeutensa virheestä metreinä.'],
+  aboutSAcc: ['The receiver\'s own estimate of its speed error, in km/h.', 'Vastaanottimen oma arvio nopeutensa virheestä, km/h.'],
+  aboutCorr: ['How old the last RTK correction was, as the receiver\'s code; the key is under the chart.', 'Kuinka vanha viimeisin RTK-korjaus oli, vastaanottimen koodina; selite on kaavion alla.'],
+  aboutPdop: ['How much the satellites\' layout in the sky weakens the position; lower is better.', 'Kuinka paljon satelliittien sijoittuminen taivaalla heikentää sijaintia; pienempi on parempi.'],
+  aboutCourse: ['The direction of travel, in degrees clockwise from north.', 'Kulkusuunta asteina pohjoisesta myötäpäivään.'],
+  aboutCourseAcc: ['The receiver\'s own estimate of its course error, in degrees.', 'Vastaanottimen oma arvio kulkusuuntansa virheestä asteina.'],
+  arrowB: ['Ticked, each UBX track\'s marker on the map is an arrow pointing along its course. Unticked, it is a round dot, as for GPX tracks.',
+           'Valittuna kunkin UBX-jäljen merkki kartalla on nuoli, joka osoittaa kulkusuuntaan. Ilman valintaa se on pyöreä piste kuten GPX-jäljillä.'],
+  zoomInB: ['Click to zoom the map in. The mouse wheel zooms too.', 'Napsauta, niin kartta lähenee. Myös hiiren rullalla voi lähentää ja loitontaa.'],
+  zoomOutB: ['Click to zoom the map out. The mouse wheel zooms too.', 'Napsauta, niin kartta loittonee. Myös hiiren rullalla voi lähentää ja loitontaa.'],
+};
+function tx(key, ...v) { const p = TX[key]; if (!p) return key; return typeof p[LI] === 'function' ? p[LI](...v) : p[LI]; }
+const num = (v, d) => { const s = d === undefined ? String(v) : v.toFixed(d); return LI ? s.replace('.', ',') : s; };
 
 // ---- Timeline: the clock with every stretch of more than a minute without any recording cut
 // out. Time mode and the strip at the top both run on it, so tracks recorded together line up by
@@ -285,25 +447,26 @@ const start = () => mode === SPOT ? -spot.before : mode !== TIME || !shown().len
 const end = () => mode === SPOT ? spot.after : Math.max(start() + 1e-9, ...shown().map(t => t.P[t.last][mode]));
 const pad2 = n => String(n).padStart(2, '0');
 const hm = (s, sec) => { const d = new Date(s * 1000); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + (sec ? ':' + pad2(d.getSeconds()) : ''); };
-const day = s => new Date(s * 1000).toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
+// A date without the year: 15 Dec in English, 15.12. in Finnish
+const day = s => new Date(s * 1000).toLocaleDateString(LI ? 'fi-FI' : 'en-GB', {day: 'numeric', month: LI ? 'numeric' : 'short'});
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const FONT = '10px system-ui,sans-serif', TAGFONT = '600 9.5px system-ui,sans-serif', AXISFONT = '12px system-ui,sans-serif';
 const measure = document.createElement('canvas').getContext('2d');
 const textW = (s, font) => { measure.font = font; return measure.measureText(s).width; };
 const clock = s => { s = Math.round(s); return `${Math.floor(s / 3600)}:${pad2(Math.floor(s / 60) % 60)}:${pad2(s % 60)}`; };
-const km = m => (m / 1000).toFixed(2) + ' km';
-const signed = (v, unit, d = 0) => { const a = Math.abs(v).toFixed(d); return (+a === 0 ? '' : v > 0 ? '+' : '−') + a + unit; };
-const secs = s => s < 1 ? s.toFixed(3) + ' s' : s < 120 ? s.toFixed(1) + ' s' : `${Math.floor(s / 60)}:${pad2(Math.round(s % 60))}`;
+const km = m => num(m / 1000, 2) + ' km';
+const signed = (v, unit, d = 0) => { const a = Math.abs(v).toFixed(d); return (+a === 0 ? '' : v > 0 ? '+' : '−') + num(a) + unit; };
+const secs = s => s < 1 ? num(s, 3) + ' s' : s < 120 ? num(s, 1) + ' s' : `${Math.floor(Math.round(s) / 60)}:${pad2(Math.round(s) % 60)}`;
 // Metres from the spot: whole metres for a window of 300 m or more, down to millimetres for a tiny one
 const spotDec = () => Math.max(0, Math.min(3, Math.ceil(Math.log10(300 / (spot.before + spot.after)) - 1e-9)));
-const fromSpot = (v, d = spotDec()) => +Math.abs(v).toFixed(d) === 0 ? 'at the spot' : signed(v, ' m', d) + ' from the spot';
+const fromSpot = (v, d = spotDec()) => +Math.abs(v).toFixed(d) === 0 ? tx('atSpot') : tx('fromSpot', signed(v, ' m', d));
 // The cursor's position: tenths of a second and centimetres, so a one-epoch step always shows. In
 // Time mode it is the clock time (local), e.g. 13:48:39.5.
-const tenths = s => { const d = Math.round(s * 10); return clock(Math.floor(d / 10)) + '.' + d % 10; };
-const clockTenths = s => { const d = Math.round(s * 10); return hm(Math.floor(d / 10), true) + '.' + d % 10; };
-const fmt = v => mode === TIME ? (tl.on ? clockTenths(clockOf(v)) : tenths(v)) : mode === DIST ? v.toFixed(2) + ' m' : fromSpot(v, Math.max(2, spotDec()));
+const tenths = s => { const d = Math.round(s * 10); return clock(Math.floor(d / 10)) + (LI ? ',' : '.') + d % 10; };
+const clockTenths = s => { const d = Math.round(s * 10); return hm(Math.floor(d / 10), true) + (LI ? ',' : '.') + d % 10; };
+const fmt = v => mode === TIME ? (tl.on ? clockTenths(clockOf(v)) : tenths(v)) : mode === DIST ? num(v, 2) + ' m' : fromSpot(v, Math.max(2, spotDec()));
 const DASH = '7 5';
-const SOLN = ['no RTK', 'RTK float', 'RTK fixed'];
+const soln = k => k ? ['', 'RTK float', 'RTK fixed'][k] : tx('noRtk');   // the RTK solution's name
 let rxOn = false, arrowsOn = true;     // a UBX track is shown; course arrows instead of dots
 if (T.length < 2) document.body.classList.add('single');
 function fitControls() {               // controls for one kind of file show while a file of that kind is in use
@@ -401,7 +564,7 @@ if (window.L) {
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'})
     .on('tileload', () => { loaded = true; $('note').hidden = true; })
-    .on('tileerror', () => { if (!loaded) note('The map background could not load here. The tracks still work.'); })
+    .on('tileerror', () => { if (!loaded) note('noTiles'); })
     .addTo(map);
   T.forEach(makeLayers);
   map.createPane('spot').style.zIndex = 450;   // above the routes (overlay pane is 400)
@@ -425,8 +588,13 @@ if (window.L) {
     }
     if (best) { stop(); go(best[mode], true); }
   });
-} else note('The map library could not load. The charts still work.');
-function note(t) { $('note').textContent = t; $('note').hidden = false; }
+} else note('noLeaflet');
+function note(k) { $('note').dataset.tx = k; $('note').textContent = tx(k); $('note').hidden = false; }   // data-tx: it follows the language
+// The map's zoom buttons: hints in place of Leaflet's own tooltips, and names in the page's language
+const zoomBtns = map ? [['.leaflet-control-zoom-in', 'zoomIn'], ['.leaflet-control-zoom-out', 'zoomOut']]
+  .map(([sel, k]) => [$('map').querySelector(sel), k]).filter(([b]) => b) : [];
+for (const [b, k] of zoomBtns) { b.removeAttribute('title'); hint(b, () => ({h: tx(k), b: tx(k + 'B')})); }
+const zoomNames = () => { for (const [b, k] of zoomBtns) b.setAttribute('aria-label', tx(k)); };
 
 // ---- Lists. Names go in with textContent: they come from filenames.
 function listRow(t, list, onTick) {
@@ -435,11 +603,14 @@ function listRow(t, list, onTick) {
   box.type = 'checkbox'; box.checked = t.on; box.style.accentColor = t.color;
   sw.className = 'sw'; sw.style.background = t.dash ? `linear-gradient(90deg,${t.color} 60%,transparent 0)` : t.color;
   if (t.dash) sw.classList.add('dash');
-  nm.className = 'nm'; nm.textContent = t.name; nm.title = t.name;
+  nm.className = 'nm'; nm.textContent = t.name;
   t.now = document.createElement('span'); t.now.className = 'now';
   t.st = document.createElement('span'); t.st.className = 'st';
   lab.append(box, sw, nm); li.append(lab, t.now, t.st); list.append(li); t.li = li; t.box = box;
   box.addEventListener('change', () => { t.on = box.checked; onTick(); });
+  // the whole row's hint; its full name shows even with hints off, as the list may cut it short
+  hint(li, () => ({h: t.name, i: t.name, b: t.pass ? tx('passRow', t.rx)
+    : (T.length > 1 ? tx('trackTick') : '') + tx('trackRow', t.rx, t.rx && carrMin > 0)}));
   return li;
 }
 for (const t of T) listRow(t, $('tracks'), ticked);
@@ -447,42 +618,43 @@ for (const t of T) listRow(t, $('tracks'), ticked);
 // ---- Charts: the lines are drawn in draw() and refilter(); go() only moves cursor, dots and numbers
 const PAD = {l: 44, r: 14, t: 12, b: 22};
 // Receiver values of UBX tracks, one smaller chart each below the others. Each can be unticked:
-// name is its tick box, title its heading. min = smallest y-axis span, so a steady value doesn't
-// fill the chart with noise.
+// name is its tick box, title its heading (both the receiver's own names, in English in either
+// language), about the text key of what its tick box's hint says it shows, key that of the line
+// under the chart. min = smallest y-axis span, so a steady value doesn't fill the chart with noise.
 const XCHARTS = [
-  {k: CARR, name: 'RTK solution', title: '0 - None, 1 - Float, 2 - Fixed', unit: '', d: 0, min: 2, int: true},
-  {k: 10, name: 'Horizontal accuracy', title: 'Horizontal accuracy (m)', unit: ' m', d: 3, min: .01},
-  {k: 11, name: 'Vertical accuracy', title: 'Vertical accuracy (m)', unit: ' m', d: 3, min: .01},
-  {k: 12, name: 'Speed accuracy', title: 'Speed accuracy (km/h)', unit: ' km/h', d: 2, min: .1},
-  {k: CORR, name: 'Last correction age', title: 'Last correction age (code)', unit: '', d: 0, min: 1, int: true,
-    key: 'Codes: 0 none · 1 under 1 s · 2 1–2 s · 3 2–5 s · 4 5–10 s · 5 10–15 s · 6 15–20 s · 7 20–30 s · 8 30–45 s · 9 45–60 s · 10 60–90 s · 11 90–120 s · 12 and above: 120 s or more'},
-  {k: 14, name: 'pDOP', title: 'pDOP', unit: '', d: 2, min: .1, zero: false},
-  {k: COURSE, name: 'Course', title: 'Course (°)', unit: '°', d: 1, wrap: true},
-  {k: 16, name: 'Course accuracy', title: 'Course accuracy (°)', unit: '°', d: 1, min: 1}];
+  {k: CARR, name: 'RTK solution', title: '0 - None, 1 - Float, 2 - Fixed', unit: '', d: 0, min: 2, int: true, about: 'aboutCarr'},
+  {k: 10, name: 'Horizontal accuracy', title: 'Horizontal accuracy (m)', unit: ' m', d: 3, min: .01, about: 'aboutHAcc'},
+  {k: 11, name: 'Vertical accuracy', title: 'Vertical accuracy (m)', unit: ' m', d: 3, min: .01, about: 'aboutVAcc'},
+  {k: 12, name: 'Speed accuracy', title: 'Speed accuracy (km/h)', unit: ' km/h', d: 2, min: .1, about: 'aboutSAcc'},
+  {k: CORR, name: 'Last correction age', title: 'Last correction age (code)', unit: '', d: 0, min: 1, int: true, about: 'aboutCorr', key: 'corrKey'},
+  {k: 14, name: 'pDOP', title: 'pDOP', unit: '', d: 2, min: .1, zero: false, about: 'aboutPdop'},
+  {k: COURSE, name: 'Course', title: 'Course (°)', unit: '°', d: 1, wrap: true, about: 'aboutCourse'},
+  {k: 16, name: 'Course accuracy', title: 'Course accuracy (°)', unit: '°', d: 1, min: 1, about: 'aboutCourseAcc'}];
 if (anyRx) {
   for (const c of XCHARTS) {
     const fig = document.createElement('figure');
     fig.hidden = true;
     fig.innerHTML = '<figcaption><span></span><b></b></figcaption><div class="plot"><svg role="img"></svg><svg class="lit" aria-hidden="true"></svg><svg class="over" aria-hidden="true"></svg></div>';
-    fig.querySelector('span').textContent = c.title;
-    fig.querySelector('svg').setAttribute('aria-label', c.name + ' along the tracks');
-    if (c.key) { const p = document.createElement('p'); p.className = 'key'; p.textContent = c.key; fig.append(p); }
+    fig.querySelector('span').textContent = c.title; fig.querySelector('span').lang = 'en';
+    fig.querySelector('svg').setAttribute('aria-label', tx('along', c.name));
+    if (c.key) { const p = document.createElement('p'); p.className = 'key'; p.dataset.tx = c.key; p.textContent = tx(c.key); fig.append(p); }
     $('xfigs').append(fig);
     Object.assign(c, {svg: fig.querySelector('svg'), b: fig.querySelector('b'), rx: true, zero: c.zero !== false,
-      val: v => v.toFixed(c.d) + c.unit, box: tickBox(c.name, () => refresh(cur))});
+      val: v => num(v, c.d) + c.unit, box: tickBox(c.name, () => refresh(cur), () => ({h: tx('chartOf', c.name), b: tx(c.about) + tx('chartTick')}))});
   }
-  tickBox('Course arrow on the map', e => setArrows(e.target.checked));
+  tickBox('Course arrow on the map', e => setArrows(e.target.checked), () => ({h: 'Course arrow on the map', b: tx('arrowB')}));
 }
-function tickBox(text, onChange) {
+function tickBox(text, onChange, help) {          // text: the receiver's own name, in English in either language
   const lab = document.createElement('label'), box = document.createElement('input');
   box.type = 'checkbox'; box.checked = true; box.addEventListener('change', onChange);
   lab.append(box, text); $('xboxes').append(lab);
+  hint(lab, help);
   return box;
 }
 // mid0: the axis always holds 0, and its 0 line is darker (above and below 0 mean opposite things)
 const charts = [
-  {svg: $('cs'), k: 4, zero: true, b: $('vs'), val: v => v.toFixed(1) + ' km/h'},
-  {svg: $('ch'), k: 5, zero: false, b: $('vh'), val: (v, t) => t.rx ? v.toFixed(2) + ' m' : Math.round(v) + ' m'},
+  {svg: $('cs'), k: 4, zero: true, b: $('vs'), val: v => num(v, 1) + ' km/h'},
+  {svg: $('ch'), k: 5, zero: false, b: $('vh'), val: (v, t) => t.rx ? num(v, 2) + ' m' : Math.round(v) + ' m'},
   {svg: $('cg'), k: GAP, zero: false, mid0: true, b: $('vg'), val: v => signed(v, ' s', 1), spotOnly: true},
   ...(anyRx ? XCHARTS : [])]
   .filter(c => c.spotOnly || c.rx || T.some(t => t.P.some(r => r[c.k] != null)));
@@ -559,7 +731,7 @@ function draw() {
   const s0 = start(), total = end(), on = shown();
   rxOn = on.some(t => t.rx); xAt = new Map();
   $('xsel').hidden = !rxOn;
-  $('ls').textContent = mode === SPOT && anyGps ? 'Speed, raw (km/h)' : 'Speed (km/h)';
+  $('ls').textContent = tx(mode === SPOT && anyGps ? 'speedRaw' : 'speed');
   for (const c of charts) {
     c.fig.hidden = !active(c);
     if (c.fig.hidden) continue;
@@ -571,7 +743,7 @@ function draw() {
     let g = '';
     for (let v = lo; v <= hi + sy / 2; v += sy) {
       const zeroGap = c.mid0 && Math.abs(v) < sy / 2;
-      g += `<line x1="${PAD.l}" x2="${w - PAD.r}" y1="${c.y(v)}" y2="${c.y(v)}" stroke="var(${zeroGap ? '--ink2' : '--grid'})"/><text x="${PAD.l - 7}" y="${c.y(v) + 4}" text-anchor="end">${+v.toFixed(dec)}</text>`;
+      g += `<line x1="${PAD.l}" x2="${w - PAD.r}" y1="${c.y(v)}" y2="${c.y(v)}" stroke="var(${zeroGap ? '--ink2' : '--grid'})"/><text x="${PAD.l - 7}" y="${c.y(v) + 4}" text-anchor="end">${num(+v.toFixed(dec))}</text>`;
     }
     if (on.length) {
       const count = w < 500 ? 4 : 8;
@@ -580,7 +752,7 @@ function draw() {
         g += `<line x1="${c.x(0)}" x2="${c.x(0)}" y1="${PAD.t}" y2="${h - PAD.b}" stroke="var(--ink2)" stroke-dasharray="3 3"/>`;
         for (let k = k0; k * sx <= total + sx / 1e3; k++) {     // counted in whole steps: no rounding drift
           const v = k * sx;
-          if (c.x(v) < w - 30) g += `<text x="${c.x(v)}" y="${h - 6}" text-anchor="${Math.abs(v - s0) < sx / 1e3 ? 'start' : 'middle'}">${k === 0 ? 'spot' : signed(v, ' m', dx)}</text>`;
+          if (c.x(v) < w - 30) g += `<text x="${c.x(v)}" y="${h - 6}" text-anchor="${Math.abs(v - s0) < sx / 1e3 ? 'start' : 'middle'}">${k === 0 ? tx('spotAxis') : signed(v, ' m', dx)}</text>`;
         }
       } else if (mode === TIME && tl.on) {
         // Clock times, as on the timeline, and a dashed line where it cuts out a gap
@@ -597,7 +769,7 @@ function draw() {
         const sx = mode === TIME ? ([10, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 43200].find(s => total / s <= count) || 86400 * Math.ceil(total / 86400 / count))
                                  : nice(total, count);
         for (let v = 0; v <= total; v += sx) {
-          const t = mode === TIME ? (sx < 60 ? `${v} s` : `${v / 60} min`) : (total < 2000 ? `${v} m` : `${+(v / 1000).toFixed(2)} km`);
+          const t = mode === TIME ? (sx < 60 ? `${v} s` : `${v / 60} min`) : total < 2000 ? num(+v.toFixed(6)) + ' m' : num(+(v / 1000).toFixed(2)) + ' km';
           if (c.x(v) < w - 30) g += `<text x="${c.x(v)}" y="${h - 6}" text-anchor="${v ? 'middle' : 'start'}">${t}</text>`;
         }
       }
@@ -800,9 +972,9 @@ function tlPasses(win) {
       const s = String(p.n), wd = textW(s, TAGFONT) + 7, x0 = Math.max(1, Math.min(tl.w - wd - 1, mid - wd / 2)), x1 = x0 + wd;
       const free = L => L.every(([a, b]) => x1 <= a - 1 || x0 >= b + 1), k = free(levels[0]) || !free(levels[1]) ? 0 : 1;
       levels[k].push([x0, x1]);
-      const y = k ? lane * TL.lane + TL.tag + TL.band - 11.25 : lane * TL.lane + .75, tx = el('text', {x: x0 + wd / 2, y: y + 8.25, 'text-anchor': 'middle'});
-      tx.textContent = s;
-      g.append(el('rect', {class: 'tag', x: x0, y, width: wd, height: 10.5, rx: 3, stroke: p.color}), tx);
+      const y = k ? lane * TL.lane + TL.tag + TL.band - 11.25 : lane * TL.lane + .75, label = el('text', {x: x0 + wd / 2, y: y + 8.25, 'text-anchor': 'middle'});
+      label.textContent = s;
+      g.append(el('rect', {class: 'tag', x: x0, y, width: wd, height: 10.5, rx: 3, stroke: p.color}), label);
     }
   }
 }
@@ -823,12 +995,12 @@ function tlJump(t, s) {
   else { t.on = true; t.box.checked = true; refresh(v); }
 }
 // A file's tick box on the strip, in the file's colour, with room around it to hit it
-const useTip = t => t.use ? `${t.name}: untick to leave this file out of everything but the timeline` : `${t.name} is left out: tick to take it back`;
 function useBox(t) {
   const lab = document.createElement('label'), box = document.createElement('input');
-  lab.className = 'use'; lab.title = useTip(t);
+  lab.className = 'use';
+  hint(lab, () => ({h: t.name, b: tx(t.use ? 'fileIn' : 'fileOut')}));
   box.type = 'checkbox'; box.checked = t.use; box.style.accentColor = t.color;
-  box.setAttribute('aria-label', 'Use ' + t.name);
+  box.setAttribute('aria-label', tx('useFile', t.name)); t.useBox = box;
   box.addEventListener('change', () => useFile(t, box.checked));
   lab.append(box); $('tlbase').parentNode.append(lab);
   return lab;
@@ -840,7 +1012,7 @@ function useBox(t) {
 function useFile(t, on) {
   const moment = mode === TIME && tl.on ? clockOf(cur) : null;
   t.use = on;
-  t.li.hidden = !on; t.useLab.title = useTip(t);
+  t.li.hidden = !on;
   t.tlPath.classList.toggle('out', !on);
   if (t.tlLabel) t.tlLabel.classList.toggle('out', !on);
   setAxis();
@@ -886,7 +1058,7 @@ function refilter() {
 // far and how long it had that solution. Recording gaps don't count.
 function paintFilter() {
   let any = false;
-  const kind = carrMin ? ' with ' + (carrMin > 1 ? 'RTK fixed' : 'RTK float or fixed') : '';
+  const kind = carrMin ? tx(carrMin > 1 ? 'withFixed' : 'withFloatFixed') : '';
   for (const t of items()) {
     let m = 0, s = 0, has = false;
     const runs = [], n = t.last, onMap = t.ll && t.on;
@@ -902,7 +1074,7 @@ function paintFilter() {
       if (t.keep[i + 1] || !(t.join[i + 1] && t.ok[i + 1] && t.ok[i + 2])) runs.at(-1).push(t.ll[i + 1]);
     }
     if (t.on && has) any = true;
-    if (!t.pass) t.st.textContent = `${(m / 1000).toFixed(1)} km, ${Math.round(s / 60)} min${t.rx ? kind : ''}`;
+    if (!t.pass) t.st.textContent = `${num(m / 1000, 1)} km, ${Math.round(s / 60)} min${t.rx ? kind : ''}`;
     if (onMap) t.lit.setLatLngs(runs);
     for (const c of charts) { const p = !c.fig.hidden && c.lines && c.lines.get(t); if (p) p.setAttribute('d', pathD(c, t, lit)); }
   }
@@ -940,6 +1112,7 @@ function heading(t, idx, d, o) {
   const [ax, ay] = toXY(a[0], a[1], o), [bx, by] = toXY(b[0], b[1], o), len = Math.hypot(bx - ax, by - ay) || 1;
   return [(bx - ax) / len, (by - ay) / len];
 }
+const passName = (t, n) => `${t.name} · ${tx('pass')} ${n}`;      // "ride.ubx · pass 3"
 // Files left out are searched too, but only so that their passes keep their colours: the other
 // passes look the same whether a file is left out or not. Their passes are dropped at the end.
 function findPasses() {
@@ -984,7 +1157,7 @@ function findPasses() {
       }
       if (rows.length < 2) return;
       const last = rows.length - 1, full = rows[0][SPOT] <= -spot.before + 1e-6 && rows[last][SPOT] >= spot.after - 1e-6;
-      const p = {pass: true, track: t, n: n + 1, name: `${t.name} · pass ${n + 1}`, P: rows, last, i: t.i, ...look(list.length),
+      const p = {pass: true, track: t, n: n + 1, name: passName(t, n + 1), P: rows, last, i: t.i, ...look(list.length),
         tc: f.tc, D: f.D, idx, full, through: rows[last][2] - rows[0][2], ok: new Uint8Array(rows.length).fill(1), on: false,
         rx: t.rx, join: joins(rows)};
       p.atSpot = atBy(p, SPOT, 0)[4];
@@ -1048,10 +1221,8 @@ function rebuildPasses(enter, keep) {
   passes.forEach(makeLayers);
   computeGaps(); refilter();
   renderPasses(); drawSpotMark(); saveHash();
-  otherWay = other;
-  $('sflip').title = !spot.at ? '' : other ? `Compare the ${other} pass${other > 1 ? 'es' : ''} going the other way` : 'No pass goes the other way';
+  otherWay = other;                    // Flip direction's hint says how many
   $('mspot').disabled = !spot.at; $('sflip').disabled = $('sclear').disabled = !spot.at;
-  $('mspot').title = spot.at ? 'Compare passes at the spot' : 'Set a spot first';
   if (enter && mode !== SPOT && spot.at) setMode(SPOT);
   else if (mode === SPOT && !spot.at) setMode(TIME);
   else refresh(mode === SPOT && !keep ? 0 : cur);
@@ -1061,12 +1232,13 @@ function renderPasses() {
   for (const p of passes) {
     listRow(p, $('passes'), ticked);
     const info = document.createElement('span');
-    info.textContent = `${p.full ? secs(p.through) + ' through the window' : 'partial'} · ${p.atSpot.toFixed(1)} km/h at the spot`;
+    info.textContent = `${p.full ? tx('throughWindow', secs(p.through)) : tx('partial')} · ${tx('speedAtSpot', num(p.atSpot, 1))}`;
     const ref = document.createElement('label'), radio = document.createElement('input');
     ref.className = 'ref'; radio.type = 'radio'; radio.name = 'ref'; radio.checked = p === spot.ref;
-    radio.setAttribute('aria-label', 'Use ' + p.name + ' as the reference');
+    radio.setAttribute('aria-label', tx('useRef', p.name));
     radio.addEventListener('change', () => { spot.ref = p; refChoice = {track: p.track, tc: p.tc}; computeGaps(); refresh(cur); });
-    ref.append(radio, 'reference');
+    ref.append(radio, tx('refLabel'));
+    hint(ref, () => ({h: tx('refLabel'), b: tx(p === spot.ref ? 'refThis' : 'refClick') + tx('refB')}));
     p.st.replaceChildren(info, ref);
   }
 }
@@ -1093,7 +1265,7 @@ function saveHash() {
 }
 function pickMode(on) {
   picking = on; document.body.classList.toggle('picking', on);
-  $('spick').setAttribute('aria-pressed', on); $('spick').textContent = on ? 'Click the map…' : 'Set spot on map';
+  $('spick').setAttribute('aria-pressed', on); $('spick').dataset.tx = on ? 'pickNow' : 'setSpot'; $('spick').textContent = tx($('spick').dataset.tx);
 }
 $('spick').onclick = () => pickMode(!picking);
 addEventListener('keydown', e => { if (e.key === 'Escape' && picking) pickMode(false); });
@@ -1152,11 +1324,11 @@ function go(v, moveSlider) {
       d.setAttribute('visibility', r[c.k] == null ? 'hidden' : 'visible');
       if (r[c.k] != null) { d.setAttribute('cx', c.x(Math.min(lastV, Math.max(first, cur)))); d.setAttribute('cy', c.y(r[c.k])); }
     }
-    const tail = done ? (t.pass ? ' · ended' : ' · finished') : early ? ' · not yet' : '';
-    const soln = t.rx ? ' · ' + SOLN[r[CARR]] : '';
+    const tail = done ? ' · ' + tx(t.pass ? 'ended' : 'finished') : early ? ' · ' + tx('notYet') : '';
+    const sol = t.rx ? ' · ' + soln(r[CARR]) : '';
     t.now.textContent = t.pass
-      ? `${r[4].toFixed(1)} km/h${r[GAP] === null || t === spot.ref ? '' : ' · ' + signed(r[GAP], ' s', 1)}${soln}${tail}`
-      : `${r[4].toFixed(1)} km/h · ${r[5] === null ? 'no height' : Math.round(r[5]) + ' m'}${soln}${tail}`;
+      ? `${num(r[4], 1)} km/h${r[GAP] === null || t === spot.ref ? '' : ' · ' + signed(r[GAP], ' s', 1)}${sol}${tail}`
+      : `${num(r[4], 1)} km/h · ${r[5] === null ? tx('noHeight') : Math.round(r[5]) + ' m'}${sol}${tail}`;
   }
   tlMove(on);
   const lead = on[0], rxs = on.filter(t => t.rx);
@@ -1169,12 +1341,12 @@ function go(v, moveSlider) {
     c.b.textContent = src.length !== 1 || src[0].r[c.k] == null ? '' : c.val(src[0].r[c.k], src[0]);
   }
   $('wt').textContent = on.length ? fmt(cur) : '';
-  $('wd').textContent = !on.length ? '' : mode === SPOT ? `−${spot.before} m … +${spot.after} m`
+  $('wd').textContent = !on.length ? '' : mode === SPOT ? `−${num(spot.before)} m … +${num(spot.after)} m`
     : mode === TIME && tl.on ? day(clockOf(cur))
-    : 'of ' + (mode === TIME ? clock(total - s0) : total < 2000 ? Math.round(total) + ' m' : km(total));
+    : tx('of') + (mode === TIME ? clock(total - s0) : total < 2000 ? Math.round(total) + ' m' : km(total));
   if (moveSlider) $('slider').value = (cur - s0) / (total - s0) * 1000;
-  $('slider').setAttribute('aria-valuetext', !on.length ? 'Nothing ticked'
-    : `${fmt(cur)}. ` + on.map(t => `${t.name}: ${t.r[4].toFixed(1)} km/h`).join(', '));
+  $('slider').setAttribute('aria-valuetext', !on.length ? tx('nothingTicked')
+    : `${fmt(cur)}. ` + on.map(t => `${t.name}: ${num(t.r[4], 1)} km/h`).join(', '));
 }
 const fromSlider = f => start() + f * (end() - start());
 $('slider').addEventListener('input', e => { stop(); go(fromSlider(e.target.value / 1000)); });
@@ -1200,20 +1372,16 @@ function refresh(v) {                            // something ticked or changed:
   for (const t of items()) t.li.classList.toggle('off', !t.on);
   place();
   $('empty').hidden = on.length > 0;
-  $('empty').textContent = !used().length ? 'Every file is left out: tick one on the timeline at the top'
-    : mode !== SPOT ? 'Tick a track to see it' : passes.length ? 'Tick a pass to see it'
-    : `No ride passes within ${spot.radius} m of the spot in the arrow's direction: try a bigger radius`
-      + (otherWay ? `, or Flip direction (${otherWay} go${otherWay > 1 ? '' : 'es'} the other way)` : '');
+  $('empty').textContent = !used().length ? tx('allLeftOut') : mode !== SPOT ? tx('tickTrack') : passes.length ? tx('tickPass')
+    : tx('noPass', num(spot.radius)) + (otherWay ? tx('orFlip', otherWay) : '');
   for (const id of ['slider', 'play', 'bstop', 'bback', 'bfwd']) $(id).disabled = !on.length;
-  const home = mode === SPOT ? 'Stop: back to the spot' : 'Stop: back to the start';
-  $('bstop').setAttribute('aria-label', home); $('bstop').title = home;
-  $('shere').title = mode === SPOT && spot.ref ? 'Move the spot to where the reference pass is now' : 'Put the spot where the first ticked track is now';
+  $('bstop').setAttribute('aria-label', tx(mode === SPOT ? 'stopSpot' : 'stopStart'));
   if (!on.length) stop();
   draw(); go(v, true);
 }
 function ticked() { refresh(cur); }
 let prev;
-function stop() { playing = false; $('play').textContent = '▶'; $('play').setAttribute('aria-label', 'Play'); }
+function stop() { playing = false; $('play').textContent = '▶'; $('play').setAttribute('aria-label', tx('play')); }
 function tick(now) {
   if (!playing) return;
   go(cur + (now - prev) / 40000 * (end() - start()), true); prev = now;   // whole axis in 40 s
@@ -1222,7 +1390,7 @@ function tick(now) {
 $('play').onclick = () => {
   if (playing) return stop();
   if (cur >= end()) cur = start();
-  playing = true; $('play').textContent = '❚❚'; $('play').setAttribute('aria-label', 'Pause');
+  playing = true; $('play').textContent = '❚❚'; $('play').setAttribute('aria-label', tx('pause'));
   prev = performance.now(); requestAnimationFrame(tick);
 };
 // Stop: back to the start, or in Spot mode to the spot itself
@@ -1246,6 +1414,128 @@ function step(dir) {
 }
 $('bback').onclick = () => step(-1);
 $('bfwd').onclick = () => step(1);
+
+// ---- Hints: rest the mouse on a control, or Tab to it, and a box under it says what the control
+// is, what it does and how to use it. Untick Hints at the top and they stop; this browser remembers
+// that. Information that isn't help (a track's full name, how many passes go the other way) shows
+// either way. A hint is made when it opens, so it fits what the page shows then.
+const HINTS_KEY = 'gps-track-viewer.hints';
+let hintsOn = true;
+try { hintsOn = localStorage.getItem(HINTS_KEY) !== 'off'; } catch (e) {}
+$('hints').checked = hintsOn;
+$('hints').addEventListener('change', () => {
+  hintsOn = $('hints').checked;
+  try { localStorage.setItem(HINTS_KEY, hintsOn ? 'on' : 'off'); } catch (e) {}
+});
+const tickFirst = () => shown().length ? '' : tx(mode === SPOT ? 'tickPassFirst' : 'tickTrackFirst');
+const leadKind = () => tx(mode === SPOT ? 'leadPass' : 'leadTrack');
+const toSwitch = m => mode === m ? '' : tx('toSwitch');
+const MODE_HINTS = {
+  [TIME]: () => ({h: tx('time'), b: tx('timeB') + toSwitch(TIME)}),
+  [DIST]: () => ({h: tx('dist'), b: tx('distB') + toSwitch(DIST)}),
+  [SPOT]: () => ({h: tx('spot'), b: tx('spotB') + (spot.at ? toSwitch(SPOT) : tx('setFirst'))})};
+const RTK_HINTS = ['rtkAllB', 'rtkFfB', 'rtkFixB'];
+document.querySelectorAll('.mode button').forEach(b => hint(b, MODE_HINTS[b.dataset.m]));
+document.querySelectorAll('#fcarr button').forEach(b => hint(b, () => ({h: tx('rtkSol') + ': ' + b.textContent, b: tx(RTK_HINTS[b.dataset.c])})));
+for (const [el, f] of [
+  [$('lhints'), () => ({h: tx('hints'), b: tx('hintsB')})],
+  [$('spick'), () => ({h: tx('setSpot'), b: tx(picking ? 'pickNowB' : 'pickB')})],
+  [$('shere'), () => ({h: tx('spotHere'), b: mode === SPOT && spot.ref ? tx('hereRefB') : tx('hereB') + tickFirst()})],
+  [$('sflip'), () => ({h: tx('flip'), b: tx('flipB') + (spot.at ? '' : tx('spotFirst')), i: spot.at ? tx('otherWay', otherWay) : ''})],
+  [$('sclear'), () => ({h: tx('clear'), b: tx('clearB') + (spot.at ? '' : tx('noSpotYet'))})],
+  [$('sbefore').closest('label'), () => ({h: tx('before'), b: tx('beforeB')})],
+  [$('safter').closest('label'), () => ({h: tx('after'), b: tx('afterB')})],
+  [$('sradius').closest('label'), () => ({h: tx('radius'), b: tx('radiusB')})],
+  [$('ljump'), () => ({h: tx('jump'), b: tx('jumpB')})],
+  [$('bstop'), () => ({h: tx('stopH'), b: tx(mode === SPOT ? 'stopSpotB' : 'stopB') + tickFirst()})],
+  [$('bback'), () => ({h: tx('back'), b: tx('backB', leadKind()) + tickFirst()})],
+  [$('play'), () => ({h: tx(playing ? 'pause' : 'play'), b: tx('playB', leadKind()) + tickFirst()})],
+  [$('bfwd'), () => ({h: tx('fwd'), b: tx('fwdB', leadKind()) + tickFirst()})],
+  [$('slider'), () => ({h: tx('sliderH'), b: tx('sliderB') + tx(mode === TIME ? 'sliderTime' : mode === DIST ? 'sliderDist' : 'sliderSpot')
+    + tx(mode === SPOT || !tl.on ? 'sliderAlso' : 'sliderAlsoTl') + tickFirst()})],
+]) hint(el, f);
+
+// The box: half a second's rest on a control opens it, and moving straight on to the next control
+// opens that one's at once. A click, a key, scrolling or leaving the control closes it; a control
+// just clicked stays quiet until the mouse leaves it. Taps on a touch screen act at once, no hint.
+const tipBox = $('tip');
+let tipEl = null, tipTimer = 0, tipGone = -Infinity, quiet = null, byKey = false, tipX = null;
+function hintAt(e) { for (; e && e !== document.body; e = e.parentNode) if (hintOf.has(e)) return e; return null; }
+function hideTip() {
+  clearTimeout(tipTimer);
+  if (tipEl) tipEl.removeAttribute('aria-describedby');
+  if (!tipBox.hidden) tipGone = performance.now();
+  tipEl = null; tipBox.hidden = true;
+}
+function showTip(el) {
+  const {h, b, i} = hintOf.get(el)(), parts = [];
+  if (hintsOn && h) parts.push(['b', h]);
+  if (hintsOn && b) parts.push(['span', b]);
+  if (i && !(hintsOn && i === h)) parts.push(['span', i, 'info']);
+  if (!parts.length || !el.isConnected) { hideTip(); return; }
+  tipBox.replaceChildren(...parts.map(([tag, s, cls]) => { const e = document.createElement(tag); e.textContent = s; if (cls) e.className = cls; return e; }));
+  tipBox.style.left = tipBox.style.top = '0px';        // measured from the corner: its full width
+  tipBox.hidden = false; el.setAttribute('aria-describedby', 'tip');
+  // Under the control, or over it where there's no room below; a wide one (a list row, the
+  // slider) has it at the mouse. Always inside the window.
+  const r = el.getBoundingClientRect(), w = tipBox.offsetWidth, ht = tipBox.offsetHeight, m = 6;
+  const vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+  const x = r.width > w && tipX !== null ? tipX - 12 : r.left;
+  const y = r.bottom + m + ht <= vh - m || r.top - m - ht < m ? r.bottom + m : r.top - m - ht;
+  tipBox.style.left = Math.max(m, Math.min(vw - w - m, x)) + 'px';
+  tipBox.style.top = Math.max(m, Math.min(vh - ht - m, y)) + 'px';
+}
+function wantTip(el, now) {
+  hideTip();
+  if (!el) return;
+  tipEl = el;
+  tipTimer = setTimeout(() => showTip(el), now || performance.now() - tipGone < 400 ? 0 : 500);
+}
+addEventListener('pointerover', e => {
+  if (e.pointerType === 'touch') return;
+  const el = hintAt(e.target);
+  if (el !== quiet) quiet = null;                      // the mouse has left the control it clicked
+  if (el === tipEl) return;                            // still on the same control
+  tipX = e.clientX; wantTip(el === quiet ? null : el); // a new control, or none: the old hint goes
+});
+addEventListener('pointermove', e => { tipX = e.clientX; }, {passive: true});
+addEventListener('pointerout', e => { if (!e.relatedTarget) { quiet = null; hideTip(); } });    // off the page
+addEventListener('pointerdown', e => { byKey = false; quiet = hintAt(e.target); hideTip(); tipGone = -Infinity; }, true);
+addEventListener('keydown', e => { if (e.key === 'Tab') byKey = true; else if (e.key !== 'Shift') hideTip(); }, true);
+addEventListener('focusin', e => { if (byKey) { quiet = null; tipX = null; wantTip(hintAt(e.target), true); } });
+addEventListener('scroll', hideTip, true);           // true: also the lists and controls that scroll on their own
+addEventListener('resize', hideTip);
+addEventListener('blur', hideTip);
+
+// ---- Language: EN | FI at the top, at first the browser's own (Finnish, or else English); a
+// choice is kept in this browser. Switching rewrites every text where it is: the mode, the spot,
+// the ticks and the slider's place stay as they were.
+function applyLang() {                 // the page's fixed texts: data-tx, data-tx-aria
+  document.documentElement.lang = LANG;
+  for (const e of document.querySelectorAll('[data-tx]')) e.textContent = tx(e.dataset.tx);
+  for (const e of document.querySelectorAll('[data-tx-aria]')) e.setAttribute('aria-label', tx(e.dataset.txAria));
+  for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed', b.dataset.l === LANG);
+  $('play').setAttribute('aria-label', tx(playing ? 'pause' : 'play'));
+  zoomNames();
+}
+function setLang(l) {
+  if (l === LANG) return;
+  LANG = l; LI = +(l === 'fi');
+  try { localStorage.setItem(LANG_KEY, l); } catch (e) {}
+  applyLang();
+  // the texts made from data: chart and file names for screen readers, the passes' names and lines
+  for (const c of XCHARTS) if (c.svg) c.svg.setAttribute('aria-label', tx('along', c.name));
+  for (const t of T) if (t.useBox) t.useBox.setAttribute('aria-label', tx('useFile', t.name));
+  for (const p of passes) p.name = passName(p.track, p.n);
+  renderPasses();
+  tl.w = 0;                            // the timeline again, for its dates
+  refresh(cur);                        // the lists' lines, the charts' axes, the readouts
+}
+document.querySelectorAll('.lang button').forEach(b => {
+  b.addEventListener('click', () => setLang(b.dataset.l));
+  hint(b, () => ({h: b.dataset.l === 'fi' ? 'Suomi' : 'English', b: tx(b.dataset.l === 'fi' ? 'toFi' : 'toEn')}));
+});
+applyLang();
 ticked();
 // A link ending in #spot=lat,lon,bearing,before,after,radius,jump opens straight on that spot
 function openHash(fit) {
