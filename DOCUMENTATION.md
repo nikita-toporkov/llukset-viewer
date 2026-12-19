@@ -138,7 +138,7 @@ In the page, each row is extended in place (top of the script):
 ### 6.2 State
 - `T[]` holds one object per file:
   - Base fields: `{name, start, P (rows), last, i, cls/color/dash, use (timeline tick: file in use),
-    on (ticked in the list; the first 5 at start), ok (RTK mask), rx (UBX), join (1 where points i
+    on (ticked in the list; all at start), ok (RTK mask), rx (UBX), join (1 where points i
     and i+1 share a segment)}`.
   - Fields added later:
     - `cut` and `lane` (timeline)
@@ -359,6 +359,7 @@ file for internals.
 
 ## 11. Changelog
 Newest first, one line each: date, change, sections updated.
+- 2026-12-19: Every track ticked at start, not only the first 5 (§6.2).
 - 2026-12-19: Publish the UBX rides instead of the GPX ones; UBX logs renamed and tracked; first preset (§2, §8).
 - 2026-12-19: Before/After/Radius/Jump keep pass ticks; double-click a timeline pass window to tick only it (§6.7).
 - 2026-12-19: Time lost chart tickable, under the RTK solution chart (§6.8).

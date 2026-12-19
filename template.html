@@ -221,7 +221,7 @@ const T = __DATA__.map((t, i) => {
   const P = t.points, n = P.length, X = t.ubx;
   P.forEach((r, j) => r.push(null, null, ...XF.map(k => X ? X[k][j] : null)));
   return {name: t.name, start: t.start, P, last: n - 1, i, ...look(i), use: true,
-    on: i < 5, ok: new Uint8Array(n).fill(1), rx: !!X, join: joins(P)};
+    on: true, ok: new Uint8Array(n).fill(1), rx: !!X, join: joins(P)};
 });
 // join[i] = 1 if points i and i + 1 are in the same recording segment, so a line joins them
 function joins(P) {

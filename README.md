@@ -14,7 +14,7 @@ commas all work, and the height may be missing. A `.ubx` file is a u-blox receiv
 [u-blox receiver logs](#u-blox-receiver-logs-ubx) below.
 
 ## What the page does
-- **Tracks:** each track has a checkbox with its colour and name. The first 5 are ticked at the
+- **Tracks:** each track has a checkbox with its colour and name. All of them are ticked at the
   start. A track keeps its colour on the map, in the charts and in the list. From the ninth
   track on, the colours repeat with a dashed line. With only one track, there are no checkboxes.
   Under each name: how far and how long the track recorded, for example "12.4 km, 38 min";
